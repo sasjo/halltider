@@ -1,4 +1,5 @@
 import { h } from './dom.js';
+import { confirmDialog, promptDialog } from './dialog.js';
 import { groupOf, compareTeams, teamIdFromName } from '../core/model.js';
 import { parseBirthYears, formatBirthYears, parseOptionalInt } from './fields.js';
 
@@ -98,10 +99,10 @@ function teamRow(ctx, team) {
     h('td', {}, text('note', { class: 'note' })),
     h('td', {}, h('button', {
       class: 'danger small', title: 'Ta bort lag',
-      onclick: () => {
+      onclick: async () => {
         const used = state.schedule.filter((e) => e.teamId === team.id).length;
-        const msg = used ? `Ta bort ${team.name || team.id}? Lagets ${used} pass i schemat tas också bort.` : `Ta bort ${team.name || team.id}?`;
-        if (!confirm(msg)) return;
+        const msg = used ? `Lagets ${used} pass i schemat tas också bort.` : 'Laget har inga pass i schemat.';
+        if (!(await confirmDialog(msg, { title: `Ta bort ${team.name || team.id}?`, okLabel: 'Ta bort', danger: true }))) return;
         state.teams = state.teams.filter((t) => t !== team);
         state.schedule = state.schedule.filter((e) => e.teamId !== team.id);
         ctx.touch({ render: true });
@@ -133,8 +134,8 @@ export function renderTeams(ctx) {
         h('tbody', {}, rows))),
     h('button', {
       class: 'primary',
-      onclick: () => {
-        const name = (typeof prompt === 'function' ? prompt('Lagets namn?') : null)?.trim();
+      onclick: async () => {
+        const name = (await promptDialog('Lagets namn, t.ex. F15 eller P11/12:', { title: 'Lägg till lag', okLabel: 'Lägg till' }))?.trim();
         if (!name) return;
         const id = teamIdFromName(name, state.teams.map((t) => t.id));
         state.teams.push({ id, name, gender: 'X', birthYears: [state.seasonStartYear - 10], squadSize: null });

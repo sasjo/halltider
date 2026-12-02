@@ -1,7 +1,8 @@
 import { h } from './dom.js';
+import { promptDialog } from './dialog.js';
 import { DAY_NAMES, formatTime, compareTeams } from '../core/model.js';
 import { teamColor, textColorOn } from '../core/colors.js';
-import { generateVariants } from '../core/generator.js';
+import { generateVariants, blockReport } from '../core/generator.js';
 import { moveEntry, swapEntries, removeEntry, toggleLock } from '../core/edit.js';
 import { buildSchedulePdf } from '../pdf/schedulePdf.js';
 import {
@@ -10,6 +11,7 @@ import {
 import { variantSummary, violationsByEntry, statusLabel } from './fields.js';
 import { seasonSlug } from './storage.js';
 import { loadLogoDataUrl } from './logo.js';
+import { unusedTime } from '../core/unused.js';
 
 const t = (min) => formatTime(min);
 
@@ -30,12 +32,15 @@ export function renderSchedule(ctx) {
   const select = (id) => { ui.selectedId = id; ctx.render(); };
   const apply = (next) => { ui.selectedId = null; ctx.set(next); };
 
-  function onEntryClick(id) {
+  async function onEntryClick(id) {
     if (!ui.selectedId) return select(id);
     if (ui.selectedId === id) return select(null);
-    const note = prompt('Anteckning om bytet (valfritt, Avbryt avbryter bytet):', '');
+    const from = ui.selectedId;
+    const note = await promptDialog('Anteckning om bytet (valfritt):', {
+      title: 'Byt tider', okLabel: 'Byt', placeholder: 'T.ex. överens mellan lagen',
+    });
     if (note === null) return;
-    run(() => apply(swapEntries(state, ui.selectedId, id, note || undefined)));
+    run(() => apply(swapEntries(state, from, id, note || undefined)));
   }
 
   function onCellClick(hall, day, half, minute) {
@@ -81,13 +86,15 @@ export function renderSchedule(ctx) {
   const variantList = ui.variants.length === 0 ? null : h('div', { class: 'variants' },
     h('h3', {}, `Varianter (${ui.variants.length})`),
     h('table', { class: 'form-table' },
-      h('thead', {}, h('tr', {}, ['#', 'Poäng', 'Saknade policypass', 'Extratider', 'Oplacerade', ''].map((x) => h('th', {}, x)))),
+      h('thead', {}, h('tr', {}, ['#', 'Saknade policypass', 'Fel huvuddag', 'Könsbyten', 'Extratider', 'Oplacerade', ''].map((x) => h('th', {}, x)))),
       h('tbody', {}, ui.variants.map((v, i) => {
         const s = variantSummary(v);
-        return h('tr', { class: ui.chosenVariant === i ? 'chosen' : '' },
+        const b = blockReport(state, v.schedule);
+        return h('tr', { class: ui.chosenVariant === i ? 'chosen' : '', title: `Poäng ${Math.round(s.score)}` },
           h('td', {}, String(i + 1)),
-          h('td', {}, String(Math.round(s.score * 100) / 100)),
           h('td', { class: s.missing ? 'bad' : '' }, String(s.missing)),
+          h('td', {}, String(b.mainDayViolations)),
+          h('td', {}, String(b.genderSwitches)),
           h('td', {}, String(s.extras)),
           h('td', {}, String(s.unplaced)),
           h('td', {}, h('button', {
@@ -149,12 +156,25 @@ export function renderSchedule(ctx) {
       ? h('p', { class: 'muted' }, 'Inga byten gjorda.')
       : h('ul', {}, state.swaps.map((s) => h('li', {}, describeSwap(state, s)))));
 
+  // ---- Oanvänd halltid ----
+  const halfLabel = (x) => (x === 'full' ? 'hela hallen' : `halva ${x}`);
+  const hallName = (id) => state.halls.find((x) => x.id === id)?.name ?? id;
+  const unused = unusedTime(state, state.schedule);
+  const unusedSection = h('div', { class: 'unused' },
+    h('h3', {}, 'Oanvänd halltid'),
+    h('p', { class: 'muted' }, 'Tid som är tillgänglig för BYN men inte används. Den syns som vita rutor i schemat.'),
+    unused.length === 0
+      ? h('p', { class: 'muted' }, 'All tillgänglig halltid används.')
+      : h('ul', {}, unused.map((u) => h('li', {},
+        `${hallName(u.hall)} ${DAY_NAMES[u.day].toLowerCase()} ${u.from}–${u.to}, ${halfLabel(u.half)}`))));
+
   return h('section', { class: 'panel' },
     h('h2', {}, 'Schema'),
     toolbar, variantList, selBar,
     h('div', { class: 'schedule-layout' },
       h('div', { class: 'grids' }, grids),
       h('aside', { class: 'side' }, analysis, reportTable)),
+    unusedSection,
     swaps);
 }
 

@@ -9,9 +9,15 @@
 //  5. Öppen verksamhet på sin angivna tid om den är ledig.
 //  (2b) Extratider i Sunderbyskolan till lag som bekräftat (yngst först).
 //  6. Extratider i Sundis enligt policy.extraOrder, en tid i taget, runda för runda.
+//  7. Lokal sökning (src/core/blocks.js): olåsta pass flyttas och byts mellan lag för att hålla
+//     ihop lagen per kön (huvuddag) och ålder (träningsblock), utan att någon hård regel, något
+//     tidsfönster eller antalet pass påverkas.
 //
 // Där flera platser är giltiga väljs en med seedad slump, viktad mot platser som ger bättre
 // poäng (girigt med slump). Samma seed ger alltid samma resultat.
+//
+// Poängen är lexikografisk: hårda regler/policy (saknade pass, oplacerad öppen verksamhet)
+// ≫ huvuddag per kön ≫ träningsblock ≫ övriga önskemål. Se blocks.js.
 
 import { DAYS, DAY_NAMES, parseTime, formatTime } from './model.js';
 import { mulberry32 } from './rng.js';
@@ -26,6 +32,9 @@ import {
   maxDaysInRow,
   teamReport,
 } from './validate.js';
+import { makeScorer, preferenceTotals, toItems, improveSchedule, mainDayInfo, isMainDayViolation } from './blocks.js';
+
+export { blockReport } from './blocks.js';
 
 // Vikter för lokalt val och för poäng.
 const W = {
@@ -34,12 +43,18 @@ const W = {
   block: 2, // träningsblock (samma kön, närliggande årskurs, i följd)
   parallel: 0.8, // samma kön, närliggande årskurs, samtidigt på andra halvan
   gender: 0.5, // flickor och pojkar samma dag
+  switch: 3, // flickor och pojkar direkt efter varandra på samma halva
+  mainDay: 25, // pass på det andra könets huvuddag
   consecutive: 5, // dagar i rad
   sunday: 3, // söndag kväll till lag som inte har två vardagspass
   fallback: 2, // pass före 19 för lag som i första hand ska ha efter 19
-  missing: 100, // saknat policypass
-  unplacedOpen: 20, // öppen verksamhet som inte fick plats
-  extra: 0.5, // varje extratid/förlängning
+};
+
+// Poäng för hela schemat: nivåerna skiljs åt med stora vikter (nivå 3 och 4 i blocks.js).
+const SCORE = {
+  missing: 100000, // saknat policypass (nivå 1)
+  unplacedOpen: 10000, // öppen verksamhet som inte fick plats (nivå 1)
+  mainDay: 1000, // pass på fel huvuddag (nivå 2)
 };
 
 const WEEKDAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri']);
@@ -67,13 +82,14 @@ function mainHallId(policy) {
 
 // ---------------------------------------------------------------------------
 
-export function generate(state, { seed = 1, reserveOpenActivities = true } = {}) {
+export function generate(state, { seed = 1, reserveOpenActivities = true, improve = true, iterations } = {}) {
   const rng = mulberry32(seed);
   const policy = state.policy;
   const halls = new Map(state.halls.map((h) => [h.id, h]));
   const meta = teamMeta(state);
   const mainHall = mainHallId(policy);
   const maxPerDay = policy.maxSessionsPerDay ?? 1;
+  const mdInfo = mainDayInfo(policy);
 
   const entries = []; // interna pass: { id, hall, day, f, t, half, teamId, kind, locked, orig?, tiers?, mode? }
   const occ = new Map(); // hall|day -> [{ f, t, halves, ref, movable }]
@@ -223,8 +239,10 @@ export function generate(state, { seed = 1, reserveOpenActivities = true } = {})
         }
       } else {
         s -= W.gender * tm.weight;
+        if (sameHalf && (it.t === c.f || it.f === c.t)) s -= W.switch * tm.weight;
       }
     }
+    if (isMainDayViolation(mdInfo, tm.team.gender, c.day)) s -= W.mainDay;
     s += W.pack * ((startTouch ? 1 : 0) + (endTouch ? 1 : 0));
     if (breaksConsecutive(tm, c.day)) s -= W.consecutive * tm.weight;
     if (c.day === 'sun') {
@@ -566,7 +584,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true } = {})
       const list = main.filter((m) => m.group.id === gid && m.team.wantsSunderbyskolanExtra === true && !noExtras(m)).sort(youngestFirst);
       for (const m of list) {
         const c = findSlot(m, [sbWindows], 'full', m.group.minutes, { hallId: sbHall });
-        if (c) commit(m, c, 'extra');
+        if (c) commit(m, c, 'extra', { tiers: [sbWindows] });
       }
     }
   }
@@ -629,21 +647,23 @@ export function generate(state, { seed = 1, reserveOpenActivities = true } = {})
       updateEntry(up[0].e, { half: 'full', extraFullCourt: true });
       return true;
     }
-    const c = findSlot(m, [primaryWindows(g), ...(g.fallbackWindows ?? []).map((w) => [w])], 'full', g.minutes, {
+    const tiers = [primaryWindows(g), ...(g.fallbackWindows ?? []).map((w) => [w])];
+    const c = findSlot(m, tiers, 'full', g.minutes, {
       filter: (x) => !breaksConsecutive(m, x.day),
     });
     if (!c) return false;
-    commit(m, c, 'extra');
+    commit(m, c, 'extra', { tiers });
     return true;
   }
 
   function tryExtraSession(m) {
     const g = m.group;
-    const c = findSlot(m, [primaryWindows(g), ...(g.fallbackWindows ?? []).map((w) => [w])], modeFor(g), g.minutes, {
+    const tiers = [primaryWindows(g), ...(g.fallbackWindows ?? []).map((w) => [w])];
+    const c = findSlot(m, tiers, modeFor(g), g.minutes, {
       filter: (x) => !breaksConsecutive(m, x.day),
     });
     if (!c) return false;
-    commit(m, c, 'extra');
+    commit(m, c, 'extra', { tiers });
     return true;
   }
 
@@ -654,6 +674,10 @@ export function generate(state, { seed = 1, reserveOpenActivities = true } = {})
     }
     if (!any) break;
   }
+
+  // ---------- steg 7: lokal sökning för huvuddag och träningsblock ----------
+
+  if (improve) improveSchedule({ state, entries, rng, iterations });
 
   // ---------- resultat ----------
 
@@ -701,84 +725,32 @@ function toEntry(e) {
 
 // ---------------------------------------------------------------------------
 
-/** Poäng för ett schema enligt önskemålen i avsnitt 3 (högre = bättre). */
+/**
+ * Poäng för ett schema enligt avsnitt 3 (högre = bättre). Lexikografiskt i praktiken:
+ * saknade policypass och oplacerad öppen verksamhet ≫ pass på fel huvuddag ≫ träningsblock
+ * (blocks.js, nivå 3) ≫ övriga önskemål (söndag kväll, dagar i rad, efter 19, extratider).
+ */
 export function scoreSchedule(state, schedule, unplaced = []) {
-  const meta = teamMeta(state);
-  const policy = state.policy;
+  const scorer = makeScorer(state);
   let score = 0;
-
-  const byTeam = new Map();
-  for (const e of schedule) {
-    if (!e.teamId || !meta.has(e.teamId)) continue;
-    if (!byTeam.has(e.teamId)) byTeam.set(e.teamId, []);
-    byTeam.get(e.teamId).push(e);
-  }
-
-  for (const m of meta.values()) {
+  const policyCount = new Map();
+  for (const e of schedule) if (isPolicy(e)) policyCount.set(e.teamId, (policyCount.get(e.teamId) ?? 0) + 1);
+  for (const m of scorer.meta.values()) {
     if (!m.group) continue;
-    const g = m.group;
-    const list = byTeam.get(m.id) ?? [];
-    const policyCount = list.filter(isPolicy).length;
-    score -= W.missing * Math.max(0, m.required - policyCount);
-
-    for (const e of list) {
-      const f = parseTime(e.from);
-      const t = parseTime(e.to);
-      if (isPolicy(e) && g.fallbackWindows && e.hall === g.hall && !fitsAny(e.day, f, t, primaryWindows(g))) {
-        score -= W.fallback * m.weight;
-      }
-      if (e.kind === 'extra') score += W.extra;
-      if (t - f > g.minutes) score += W.extra;
-    }
-
-    const days = new Set(list.map((e) => e.day));
-    const over = longestRun(days) - maxDaysInRow(policy, m.required);
-    if (over > 0) score -= W.consecutive * m.weight * over;
-
-    const weekdays = [...days].filter((d) => WEEKDAYS.has(d)).length;
-    if (days.has('sun') && weekdays < 2) score -= W.sunday * m.weight;
+    score -= SCORE.missing * Math.max(0, m.required - (policyCount.get(m.id) ?? 0));
   }
-
-  for (const u of unplaced) if (!u.teamId) score -= W.unplacedOpen;
-
-  // träningsblock och flickor/pojkar per dag
-  const byHallDay = new Map();
-  for (const e of schedule) {
-    if (!e.teamId || !meta.has(e.teamId)) continue;
-    const k = key(e.hall, e.day);
-    if (!byHallDay.has(k)) byHallDay.set(k, []);
-    byHallDay.get(k).push({ e, m: meta.get(e.teamId), f: parseTime(e.from), t: parseTime(e.to) });
-  }
-  for (const list of byHallDay.values()) {
-    let wF = 0;
-    let wP = 0;
-    const seenTeams = new Set();
-    for (const x of list) {
-      if (seenTeams.has(x.m.id)) continue;
-      seenTeams.add(x.m.id);
-      if (x.m.team.gender === 'F') wF += x.m.weight;
-      if (x.m.team.gender === 'P') wP += x.m.weight;
-    }
-    score -= W.gender * Math.min(wF, wP);
-    for (let i = 0; i < list.length; i++) {
-      for (let j = i + 1; j < list.length; j++) {
-        const a = list[i];
-        const b = list[j];
-        if (a.m.id === b.m.id || a.m.team.gender !== b.m.team.gender || a.m.team.gender === 'X') continue;
-        const gd = Math.abs(a.m.blockGrade - b.m.blockGrade);
-        if (gd > 2) continue;
-        const f = (gd <= 1 ? 1 : 0.5) * ((a.m.weight + b.m.weight) / 2);
-        if (a.t === b.f || b.t === a.f) score += W.block * f;
-        else if (a.f < b.t && b.f < a.t) score += W.parallel * f;
-      }
-    }
-  }
+  for (const u of unplaced) if (!u.teamId) score -= SCORE.unplacedOpen;
+  const p = preferenceTotals(scorer, toItems(schedule));
+  score += -SCORE.mainDay * p.mainDay + p.block + p.team;
   return Math.round(score * 1000) / 1000;
 }
 
-/** Kör många seeds och returnerar de `count` bästa (olika) varianterna, bäst först. */
+/**
+ * Kör många seeds och returnerar de `count` bästa (olika) varianterna, bäst först.
+ * Varje körning förbättras med lokal sökning, så färre seeds behövs än utan den.
+ */
 export function generateVariants(state, { count = 5, baseSeed = 1, tries } = {}) {
-  const n = tries ?? Math.max(count * 12, 60);
+  const n = tries ?? Math.max(count * 6, 60);
   const results = [];
   const seen = new Set();
   for (let i = 0; i < n; i++) {

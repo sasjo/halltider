@@ -26,10 +26,16 @@ describe('lagtabell', () => {
     expect(ctx.state.teams.map((t) => t.id)).toEqual(['p13', 'f8', 'tom']);
     expect(el.querySelector('.warning')).not.toBeNull();
   });
-  test('Lägg till lag skapar id från namn', () => {
+  test('Lägg till lag skapar id från namn (via appens egen dialog)', async () => {
     const ctx = mk();
-    globalThis.prompt = () => 'F11/12';
-    renderTeams(ctx).querySelector('button.primary').click();
+    document.body.append(renderTeams(ctx));
+    document.querySelector('button.primary').click();
+    const input = document.querySelector('.modal input');
+    expect(input).not.toBeNull();
+    input.value = 'F11/12';
+    document.querySelector('.modal [data-ok]').click();
+    await new Promise((r) => setTimeout(r, 0));
     expect(ctx.state.teams.at(-1).id).toBe('f11-12');
+    document.body.innerHTML = '';
   });
 });

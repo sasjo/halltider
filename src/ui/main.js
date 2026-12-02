@@ -1,5 +1,6 @@
 import './styles.css';
 import { h, clear } from './dom.js';
+import { confirmDialog } from './dialog.js';
 import { serializeState } from '../core/model.js';
 import { validate, teamReport } from '../core/validate.js';
 import { loadState, saveState, parseImport, baseState, exportFileName, safeLocalStorage } from './storage.js';
@@ -95,8 +96,11 @@ const header = h('header', { class: 'topbar' },
   h('button', { onclick: () => fileInput.click() }, 'Importera JSON'),
   h('button', {
     class: 'danger',
-    onclick: () => {
-      if (!confirm('Återställa grunddata? Alla ändringar och det aktuella schemat ersätts.')) return;
+    onclick: async () => {
+      const ok = await confirmDialog('Alla ändringar och det aktuella schemat ersätts. Exportera JSON först om du vill spara dem.', {
+        title: 'Återställa grunddata?', okLabel: 'Återställ', danger: true,
+      });
+      if (!ok) return;
       state = baseState();
       ui.selectedId = null; ui.variants = []; ui.chosenVariant = null;
       ctx.touch({ render: true });
