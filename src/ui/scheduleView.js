@@ -1,5 +1,5 @@
 import { h } from './dom.js';
-import { DAY_NAMES, formatTime } from '../core/model.js';
+import { DAY_NAMES, formatTime, compareTeams } from '../core/model.js';
 import { teamColor, textColorOn } from '../core/colors.js';
 import { generateVariants } from '../core/generator.js';
 import { moveEntry, swapEntries, removeEntry, toggleLock } from '../core/edit.js';
@@ -128,7 +128,7 @@ export function renderSchedule(ctx) {
     h('h3', {}, 'Policyrapport per lag'),
     h('table', { class: 'form-table report' },
       h('thead', {}, h('tr', {}, ['Lag', 'Krav', 'Tilldelat', 'Extra', 'Status', 'Kommentar'].map((x) => h('th', {}, x)))),
-      h('tbody', {}, report.map((r) => {
+      h('tbody', {}, sortReport(state, report).map((r) => {
         const team = state.teams.find((x) => x.id === r.teamId);
         return h('tr', { class: `status-${r.status}` },
           h('td', {}, team?.name ?? r.teamId),
@@ -257,3 +257,13 @@ function renderHallGrid(ctx, hall, byEntry, { onEntryClick, onCellClick }) {
   return wrap;
 }
 
+
+function sortReport(state, report) {
+  const cmp = compareTeams(state);
+  const team = (r) => state.teams.find((x) => x.id === r.teamId);
+  return [...report].sort((a, b) => {
+    const ta = team(a); const tb = team(b);
+    if (!ta || !tb) return ta ? -1 : tb ? 1 : 0;
+    return cmp(ta, tb);
+  });
+}

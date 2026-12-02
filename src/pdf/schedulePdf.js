@@ -1,7 +1,7 @@
 // PDF-export av schemat: ett veckoraster per hall, policytabell och lista över byten.
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { DAYS, DAY_NAMES, parseTime, formatTime } from '../core/model.js';
+import { DAYS, DAY_NAMES, parseTime, formatTime, compareTeams } from '../core/model.js';
 import { teamColor, textColorOn } from '../core/colors.js';
 
 const MARGIN = 10;
@@ -184,7 +184,14 @@ function drawReport(doc, state, report, logo) {
   doc.addPage();
   pageHeader(doc, `Policyuppfyllelse – Sunderby SK Basket ${state.season ?? ''}`.trim(), state, logo);
   const groupName = (id) => state.policy?.groups?.find((g) => g.id === id)?.name ?? id ?? '';
-  const body = report.map((r) => {
+  const cmp = compareTeams(state);
+  const byId = (r) => state.teams.find((t) => t.id === r.teamId);
+  const sortedReport = [...report].sort((a, b) => {
+    const ta = byId(a); const tb = byId(b);
+    if (!ta || !tb) return ta ? -1 : tb ? 1 : 0;
+    return cmp(ta, tb);
+  });
+  const body = sortedReport.map((r) => {
     const team = state.teams.find((t) => t.id === r.teamId);
     return [
       team?.name ?? r.teamId,

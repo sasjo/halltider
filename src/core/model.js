@@ -137,3 +137,39 @@ function checkInterval(x, where) {
   if (!DAYS.includes(x.day)) throw new Error(`Ogiltig dag "${x.day}" i ${where}`);
   if (parseTime(x.from) >= parseTime(x.to)) throw new Error(`Starttid efter sluttid i ${where}`);
 }
+
+/** Lagets sorteringsålder: årskurs, annars gruppens lägsta årskurs, annars Infinity (sist). */
+function sortGrade(team, state) {
+  const grade = gradeOf(team, state.seasonStartYear);
+  if (grade !== null) return grade;
+  const g = team.group ? state.policy?.groups?.find((x) => x.id === team.group) : null;
+  return g ? g.grades[1] : Infinity; // utan födelseår: sist i gruppen
+}
+
+/** Jämförare: yngst först, flickor före pojkar (F < P < X), därefter namn. Ändrar inte state.teams. */
+export function compareTeams(state) {
+  return (a, b) => {
+    const ga = sortGrade(a, state);
+    const gb = sortGrade(b, state);
+    if (ga !== gb) return ga < gb ? -1 : 1;
+    const sa = String(a.gender ?? '');
+    const sb = String(b.gender ?? '');
+    if (sa !== sb) return sa < sb ? -1 : 1;
+    return String(a.name ?? '').localeCompare(String(b.name ?? ''), 'sv');
+  };
+}
+
+/** Id från namn: 'F11/12' -> 'f11-12'; dubbletter får -2, -3 ... */
+export function teamIdFromName(name, existingIds = []) {
+  const base = String(name ?? '')
+    .toLowerCase()
+    .replace(/[åä]/g, 'a')
+    .replace(/ö/g, 'o')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'lag';
+  const used = new Set(existingIds);
+  if (!used.has(base)) return base;
+  let n = 2;
+  while (used.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
