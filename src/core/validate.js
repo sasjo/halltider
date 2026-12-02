@@ -1,0 +1,347 @@
+// Validering av ett schema mot hårda krav och policyn, samt policyrapport per lag.
+// Exporterar också små hjälpfunktioner som generatorn återanvänder.
+
+import { DAYS, DAY_NAMES, parseTime, gradeOf, groupOf, requiredSessions, fullCourtEligible } from './model.js';
+
+// ---------- hjälpfunktioner ----------
+
+/** Halvor som ett pass upptar. I hall med en halva är allt 'full'. */
+export function halvesOf(hall, half) {
+  if (!hall || hall.halves !== 2) return ['full'];
+  if (!half || half === 'full') return ['A', 'B'];
+  return [half];
+}
+
+/** Ligger [from, to) (minuter) helt inom något av hallens tillgängliga intervall den dagen? */
+export function withinAvailability(hall, day, from, to) {
+  return (hall.availability ?? []).some(
+    (a) => a.day === day && parseTime(a.from) <= from && to <= parseTime(a.to),
+  );
+}
+
+/** Passar passet (dag + tider i minuter) i ett tidsfönster { days, from?, to? }? */
+export function fitsWindow(day, from, to, w) {
+  if (!w.days.includes(day)) return false;
+  if (w.from && from < parseTime(w.from)) return false;
+  if (w.to && to > parseTime(w.to)) return false;
+  return true;
+}
+
+export const fitsAny = (day, from, to, windows = []) => windows.some((w) => fitsWindow(day, from, to, w));
+
+/** Primära tidsfönster för gruppen (windows + alla sessionWindows). */
+export function primaryWindows(group) {
+  return [...(group.windows ?? []), ...(group.sessionWindows ?? []).flat()];
+}
+
+/**
+ * Metadata per lag: grupp, årskurs, ålder för prioritet (senior utan födelseår räknas som äldst),
+ * antal policypass och vikt för önskemål (äldre lag väger tyngre).
+ */
+export function teamMeta(state) {
+  const map = new Map();
+  for (const team of state.teams) {
+    let group = null;
+    let error = null;
+    try {
+      group = groupOf(team, state.policy, state.seasonStartYear);
+    } catch (err) {
+      error = err.message;
+    }
+    const grade = gradeOf(team, state.seasonStartYear);
+    let ageRank = grade;
+    if (ageRank === null && group) ageRank = group.grades[1] >= 99 ? 99 : group.grades[1];
+    if (ageRank === null) ageRank = 0;
+    const blockGrade = Math.min(ageRank, 12);
+    const required = group ? requiredSessions(team, group) : 0;
+    const baseSessions = group ? team.sessions ?? group.sessions : 0;
+    map.set(team.id, {
+      id: team.id,
+      team,
+      group,
+      error,
+      grade,
+      ageRank,
+      blockGrade,
+      required,
+      baseSessions,
+      weight: 1 + blockGrade / 4,
+      fullCourt: group ? fullCourtEligible(team, group, state.policy) : false,
+    });
+  }
+  return map;
+}
+
+/** Bryter passet mot helgregeln för ett lag med `trainings` träningar? */
+export function breaksWeekendRule(policy, trainings, day, from) {
+  const wr = policy.weekendRule;
+  if (!wr) return false;
+  return trainings <= wr.appliesToTeamsWithMaxSessions && wr.days.includes(day) && from < parseTime(wr.noTrainingBefore);
+}
+
+/** Längsta följd av dagar i rad (söndag → måndag räknas som i rad). */
+export function longestRun(daySet) {
+  if (daySet.size === 0) return 0;
+  if (daySet.size >= 7) return 7;
+  const has = DAYS.map((d) => daySet.has(d));
+  let best = 0;
+  for (let i = 0; i < 7; i++) {
+    if (!has[i] || has[(i + 6) % 7]) continue; // starta bara där en följd börjar
+    let n = 0;
+    while (n < 7 && has[(i + n) % 7]) n++;
+    best = Math.max(best, n);
+  }
+  return best;
+}
+
+/** Högsta tillåtna antal dagar i rad för ett lag med `trainings` träningar. */
+export function maxDaysInRow(policy, trainings) {
+  const c = policy.consecutiveDays;
+  if (!c) return 7;
+  return trainings <= c.teamsWithMaxSessions ? c.maxInRowSmallTeams : c.maxInRowOtherTeams;
+}
+
+const isPolicy = (e) => e.teamId && (e.kind === 'policy' || e.kind === undefined);
+const minutesOf = (e) => parseTime(e.to) - parseTime(e.from);
+const halfText = (e) => (e.half === 'full' ? 'helplan' : `halva ${e.half}`);
+
+function entryText(state, e, meta) {
+  const who = meta.get(e.teamId)?.team.name ?? e.label ?? e.teamId ?? 'Pass';
+  return `${who} ${DAY_NAMES[e.day] ?? e.day} ${e.from}–${e.to}`;
+}
+
+/** Kan lagets pass fördelas på gruppens sessionWindows (ett pass per fönster)? */
+function matchesSessionWindows(entries, sessionWindows) {
+  const k = sessionWindows.length;
+  const need = Math.min(entries.length, k);
+  const fits = entries.map((e) => sessionWindows.map((ws) => fitsAny(e.day, parseTime(e.from), parseTime(e.to), ws)));
+  let best = 0;
+  const used = new Array(k).fill(false);
+  const rec = (i, count) => {
+    best = Math.max(best, count);
+    if (i === entries.length || best >= need) return;
+    for (let j = 0; j < k; j++) {
+      if (!used[j] && fits[i][j]) {
+        used[j] = true;
+        rec(i + 1, count + 1);
+        used[j] = false;
+      }
+    }
+    rec(i + 1, count);
+  };
+  rec(0, 0);
+  return best >= need;
+}
+
+// ---------- validate ----------
+
+/**
+ * Kontrollerar ett schema. error = krock, utanför hallens tid, fler pass per dag än tillåtet,
+ * okänt lag/hall, ogiltig halva. warning = avvikelser från policyn.
+ */
+export function validate(state, schedule = state.schedule) {
+  const out = [];
+  const policy = state.policy;
+  const halls = new Map(state.halls.map((h) => [h.id, h]));
+  const meta = teamMeta(state);
+  const add = (severity, code, message, extra = {}) => out.push({ ...extra, severity, code, message });
+
+  // --- per pass
+  const valid = [];
+  for (const e of schedule) {
+    const hall = halls.get(e.hall);
+    const text = entryText(state, e, meta);
+    if (!hall) {
+      add('error', 'unknown-hall', `${text}: okänd hall "${e.hall}"`, { entryId: e.id, teamId: e.teamId ?? undefined });
+      continue;
+    }
+    if (e.teamId && !meta.has(e.teamId)) {
+      add('error', 'unknown-team', `Passet ${DAY_NAMES[e.day] ?? e.day} ${e.from}–${e.to} har ett okänt lag "${e.teamId}"`, { entryId: e.id });
+    }
+    let f, t;
+    try {
+      f = parseTime(e.from);
+      t = parseTime(e.to);
+    } catch {
+      add('error', 'invalid-time', `${text}: ogiltig tid`, { entryId: e.id });
+      continue;
+    }
+    if (hall.halves !== 2 && (e.half === 'A' || e.half === 'B')) {
+      add('error', 'invalid-half', `${text}: ${hall.name} har inga halvplaner`, { entryId: e.id, teamId: e.teamId ?? undefined });
+    }
+    if (f >= t || !withinAvailability(hall, e.day, f, t)) {
+      add('error', 'outside-hall-hours', `${text} ligger utanför ${hall.name}s tider`, { entryId: e.id, teamId: e.teamId ?? undefined });
+    }
+    valid.push({ e, hall, f, t });
+  }
+
+  // --- krockar (inklusive låsta bokningar)
+  const bookings = (state.lockedBookings ?? [])
+    .filter((b) => halls.has(b.hall))
+    .map((b) => ({ e: b, hall: halls.get(b.hall), f: parseTime(b.from), t: parseTime(b.to), booking: true }));
+  const all = [...valid, ...bookings];
+  for (let i = 0; i < valid.length; i++) {
+    const x = valid[i];
+    const hx = halvesOf(x.hall, x.e.half);
+    for (let j = i + 1; j < all.length; j++) {
+      const y = all[j];
+      if (y.e.hall !== x.e.hall || y.e.day !== x.e.day) continue;
+      if (!(x.f < y.t && y.f < x.t)) continue;
+      const hy = halvesOf(y.hall, y.e.half);
+      if (!hx.some((h) => hy.includes(h))) continue;
+      const other = y.booking ? `${y.e.label ?? 'låst bokning'} ${y.e.from}–${y.e.to}` : entryText(state, y.e, meta);
+      add('error', 'overlap', `Krock i ${x.hall.name}: ${entryText(state, x.e, meta)} (${halfText(x.e)}) och ${other}`, {
+        entryId: x.e.id,
+        teamId: x.e.teamId ?? undefined,
+      });
+    }
+  }
+
+  // --- per lag
+  const byTeam = new Map();
+  for (const e of schedule) {
+    if (!e.teamId || !meta.has(e.teamId)) continue;
+    if (!byTeam.has(e.teamId)) byTeam.set(e.teamId, []);
+    byTeam.get(e.teamId).push(e);
+  }
+
+  for (const m of meta.values()) {
+    const entries = byTeam.get(m.id) ?? [];
+    const name = m.team.name ?? m.id;
+    if (!m.group) {
+      add('warning', 'no-group', `${name}: ${m.error}`, { teamId: m.id });
+      continue;
+    }
+    const g = m.group;
+    const trainings = m.required;
+
+    // max pass per dag
+    const perDay = new Map();
+    for (const e of entries) perDay.set(e.day, (perDay.get(e.day) ?? 0) + 1);
+    for (const [day, n] of perDay) {
+      if (n > policy.maxSessionsPerDay) {
+        add('error', 'max-per-day', `${name} har ${n} pass på ${DAY_NAMES[day].toLowerCase()} (högst ${policy.maxSessionsPerDay} per dag)`, { teamId: m.id });
+      }
+    }
+
+    for (const e of entries) {
+      let f, t;
+      try {
+        f = parseTime(e.from);
+        t = parseTime(e.to);
+      } catch {
+        continue;
+      }
+      const hall = halls.get(e.hall);
+      const text = entryText(state, e, meta);
+
+      if (breaksWeekendRule(policy, trainings, e.day, f)) {
+        add('warning', 'weekend', `${text}: lag med ${trainings} träningar ska inte ha helgtid före ${policy.weekendRule.noTrainingBefore}`, { entryId: e.id, teamId: m.id });
+      }
+
+      if (e.hall !== g.hall) {
+        if (isPolicy(e)) {
+          add('warning', 'wrong-hall', `${text}: policytiden ska ligga i ${halls.get(g.hall)?.name ?? g.hall}, inte ${hall?.name ?? e.hall} (tider där är extratider)`, { entryId: e.id, teamId: m.id });
+        }
+        continue;
+      }
+
+      const isFull = e.half === 'full' && hall?.halves === 2;
+      let windows = [...primaryWindows(g), ...(g.fallbackWindows ?? [])];
+      if (isFull && g.fullCourtWindows) windows = [...windows, ...g.fullCourtWindows];
+      if (!fitsAny(e.day, f, t, windows)) {
+        add('warning', 'outside-window', `${text} ligger utanför tidsfönstren för ${g.name}`, { entryId: e.id, teamId: m.id });
+      }
+
+      const len = t - f;
+      const maxLen = Math.max(g.minutes, g.longSessions?.minutes ?? 0);
+      if (len > maxLen || (len < g.minutes && isPolicy(e))) {
+        add('warning', 'duration', `${text}: passet är ${len} min (${g.name} har ${g.minutes} min${g.longSessions ? ` eller ${g.longSessions.minutes} min` : ''})`, { entryId: e.id, teamId: m.id });
+      }
+
+      if (isFull) {
+        const squadOk = typeof m.team.squadSize === 'number' && m.team.squadSize >= policy.fullCourtMinSquad;
+        if (!squadOk) {
+          add('warning', 'full-court', `${text}: helplan kräver minst ${policy.fullCourtMinSquad} spelare i truppen`, { entryId: e.id, teamId: m.id });
+        } else if (!g.fullCourtSessions && !g.extraFullCourt) {
+          add('warning', 'full-court', `${text}: ${g.name} har inte rätt till helplan`, { entryId: e.id, teamId: m.id });
+        }
+      }
+    }
+
+    // mellanstadiet m.fl.: ett pass per sessionWindow
+    if (g.sessionWindows) {
+      const pol = entries.filter((e) => isPolicy(e) && e.hall === g.hall);
+      if (!matchesSessionWindows(pol, g.sessionWindows)) {
+        add('warning', 'session-windows', `${name}: passen följer inte policyns fördelning för ${g.name}`, { teamId: m.id });
+      }
+    }
+
+    // dagar i rad
+    const days = new Set(entries.map((e) => e.day));
+    const run = longestRun(days);
+    const maxRun = maxDaysInRow(policy, trainings);
+    if (run > maxRun) {
+      add('warning', 'consecutive-days', maxRun === 1
+        ? `${name} tränar dagar i rad (lag med ${trainings} träningar ska inte det)`
+        : `${name} tränar ${run} dagar i rad (högst ${maxRun})`, { teamId: m.id });
+    }
+
+    // antal policypass
+    const policyCount = entries.filter(isPolicy).length;
+    if (policyCount < m.required) {
+      add('warning', 'too-few-sessions', `${name} har ${policyCount} av ${m.required} policypass`, { teamId: m.id });
+    }
+  }
+  return out;
+}
+
+// ---------- teamReport ----------
+
+export function teamReport(state, schedule = state.schedule) {
+  const meta = teamMeta(state);
+  const halls = new Map(state.halls.map((h) => [h.id, h]));
+  return state.teams.map((team) => {
+    const m = meta.get(team.id);
+    const entries = schedule.filter((e) => e.teamId === team.id);
+    if (!m.group) {
+      return {
+        teamId: team.id, groupId: null, required: 0, policySessions: 0, extraSessions: entries.length,
+        longSessions: 0, fullCourt: false, status: 'missing', message: m.error,
+      };
+    }
+    const g = m.group;
+    const policySessions = entries.filter(isPolicy).length;
+    const extraSessions = entries.filter((e) => e.kind === 'extra').length;
+    const longSessions = entries.filter((e) => {
+      try {
+        return minutesOf(e) > g.minutes;
+      } catch {
+        return false;
+      }
+    }).length;
+    const fullCourt = entries.some((e) => e.half === 'full' && halls.get(e.hall)?.halves === 2);
+    let status = 'ok';
+    if (policySessions < m.required) status = 'missing';
+    else if (extraSessions > 0 || longSessions > 0 || policySessions > m.required || entries.some((e) => e.extraFullCourt)) status = 'extra';
+
+    const parts = [];
+    if (status === 'missing') parts.push(`Saknar ${m.required - policySessions} av ${m.required} policypass`);
+    else parts.push(`${policySessions} av ${m.required} policypass`);
+    if (fullCourt) parts.push('helplan');
+    if (longSessions) parts.push(`${longSessions} × ${g.longSessions?.minutes ?? '>' + g.minutes} min`);
+    if (extraSessions) parts.push(`${extraSessions} ${extraSessions === 1 ? 'extratid' : 'extratider'}`);
+    if (team.declinedSessions) parts.push(`avstår ${team.declinedSessions}`);
+    return {
+      teamId: team.id,
+      groupId: g.id,
+      required: m.required,
+      policySessions,
+      extraSessions,
+      longSessions,
+      fullCourt,
+      status,
+      message: parts.join(', '),
+    };
+  });
+}

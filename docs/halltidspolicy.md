@@ -1,6 +1,6 @@
 # Halltidspolicy – Sunderby SK Basket
 
-*UTKAST 2026-12-02. Ersätter policyn som antogs 2019-05-06 när sektionsstyrelsen fattat beslut.*
+*Förslag från arbetsgruppen, 2026-12-02. Policyn ska gälla från säsong 2027/2028 efter beslut i sektionsstyrelsen och ersätter då policyn som antogs 2019-05-06.*
 
 ## 1. Grundprinciper
 
