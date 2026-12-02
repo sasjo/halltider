@@ -3,7 +3,7 @@ import { confirmDialog, formDialog } from './dialog.js';
 
 // Gender: value in the data, short label in the table, long label in the form.
 const GENDERS = [['F', 'F', 'Flickor'], ['P', 'P', 'Pojkar'], ['X', 'Mix', 'Mix']];
-import { groupOf, compareTeams, teamIdFromName } from '../core/model.js';
+import { groupOf, compareTeams, teamIdFromName, firstPickGender } from '../core/model.js';
 import { parseBirthYears, formatBirthYears, parseOptionalInt } from './fields.js';
 
 function autoGroupName(state, team) {
@@ -130,7 +130,7 @@ export function renderTeams(ctx) {
 
   return h('section', { class: 'panel' },
     h('h2', {}, 'Lag'),
-    h('p', { class: 'muted' }, 'Lagen sorteras efter ålder, flickor före pojkar. Antal träningar lämnas tomt för policyns standard (visas som förslag). Åldersgruppen räknas ut från födelseår men kan väljas manuellt.'),
+    h('p', { class: 'muted' }, `Lagen sorteras efter ålder. Inom samma ålder står ${firstPickGender(state.policy, state.seasonStartYear) === 'F' ? 'flicklaget' : 'pojklaget'} först, eftersom det väljer först i rundorna den här säsongen. Antal träningar lämnas tomt för policyns standard (visas som förslag). Åldersgruppen räknas ut från födelseår men kan väljas manuellt.`),
     h('div', { class: 'table-wrap' },
       h('table', { class: 'form-table' },
         h('thead', {}, h('tr', {}, COLUMNS.map(([t, tip]) => h('th', tip ? { title: tip } : {}, t)))),

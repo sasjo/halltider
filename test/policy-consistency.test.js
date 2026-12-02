@@ -35,6 +35,11 @@ test('main day per gender', () => {
   expect(md).toContain('Flicklagen har **måndag** och pojklagen **tisdag** som huvuddag');
 });
 
+test('girls and boys in the same grade take turns picking first', () => {
+  expect(policy.firstPickSameGrade).toEqual({ oddStartYear: 'F', evenStartYear: 'P' });
+  expect(md).toContain('flicklaget säsonger som börjar ett udda år, pojklaget säsonger som börjar ett jämnt år');
+});
+
 test('policy sessions take precedence over preferences', () => {
   expect(md).toContain('policytiderna går alltid först');
 });

@@ -57,6 +57,36 @@ describe('rng', () => {
   });
 });
 
+// ---------- same grade: girls and boys take turns picking first ----------
+
+describe('same-grade girls and boys teams take turns picking first', () => {
+  // One free grade-3 slot (Friday 16-17, one court) and two grade-3 teams: only one gets it.
+  function contest(seasonStartYear) {
+    return mkState({
+      seasonStartYear,
+      season: `${seasonStartYear}/${seasonStartYear + 1}`,
+      halls: [{ id: 'sundis', name: 'Sundis', halves: 1, slotMinutes: 30, availability: every(['fri'], '16:00', '17:00') }],
+      teams: [
+        { id: 'F', name: 'F', gender: 'F', birthYears: [seasonStartYear - 9], squadSize: null },
+        { id: 'P', name: 'P', gender: 'P', birthYears: [seasonStartYear - 9], squadSize: null },
+      ],
+      lockedBookings: [],
+      openActivities: [],
+      schedule: [],
+    });
+  }
+  const winner = (state, seed) => generate(state, { seed }).schedule.find((e) => e.kind === 'policy')?.teamId;
+
+  test('odd start year (2027): the girls team gets the slot for every seed', () => {
+    const s = contest(2027);
+    for (let seed = 1; seed <= 20; seed++) expect(winner(s, seed)).toBe('F');
+  });
+  test('even start year (2028): the boys team gets the slot for every seed', () => {
+    const s = contest(2028);
+    for (let seed = 1; seed <= 20; seed++) expect(winner(s, seed)).toBe('P');
+  });
+});
+
 // ---------- seed data 2026/27 ----------
 
 describe('seed data 2026/27', () => {

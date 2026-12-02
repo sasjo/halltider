@@ -19,7 +19,7 @@
 // The score is lexicographic: hard rules/policy (missing sessions, unplaced open activities)
 // ≫ main day per gender ≫ training blocks ≫ other preferences. See blocks.js.
 
-import { DAYS, DAY_NAMES, parseTime, formatTime, startStep } from './model.js';
+import { DAYS, DAY_NAMES, parseTime, formatTime, startStep, firstPickGender, pickRank } from './model.js';
 import { mulberry32 } from './rng.js';
 import {
   halvesOf,
@@ -104,9 +104,15 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     usedIds.add(id);
     return id;
   };
+  // Same age: the gender that picks first this season goes first; remaining ties are drawn per seed.
   const tie = new Map([...meta.keys()].map((id) => [id, rng()]));
-  const oldestFirst = (a, b) => b.ageRank - a.ageRank || tie.get(a.id) - tie.get(b.id);
-  const youngestFirst = (a, b) => a.ageRank - b.ageRank || tie.get(a.id) - tie.get(b.id);
+  const firstGender = firstPickGender(policy, state.seasonStartYear);
+  const pick = new Map([...meta.values()].map((m) => [m.id, pickRank(m.team, firstGender)]));
+  const sameAge = (a, b) => pick.get(a.id) - pick.get(b.id) || tie.get(a.id) - tie.get(b.id);
+  const oldestFirst = (a, b) => b.ageRank - a.ageRank || sameAge(a, b);
+  const youngestFirst = (a, b) => a.ageRank - b.ageRank || sameAge(a, b);
+  // Moving teams to before 19: youngest first, and within the same age the team that picked last moves first.
+  const youngestMovesFirst = (a, b) => a.ageRank - b.ageRank || -sameAge(a, b);
 
     // ---------- occupancy ----------
 
@@ -526,7 +532,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
           return true;
         });
         if (!options.length) continue;
-        options.sort((a, b) => youngestFirst(meta.get(a.teamId), meta.get(b.teamId)));
+        options.sort((a, b) => youngestMovesFirst(meta.get(a.teamId), meta.get(b.teamId)));
         const p = options[0];
         const Y = meta.get(p.teamId);
         bumpDay(O.id, f.day, -1);

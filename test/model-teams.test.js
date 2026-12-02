@@ -1,20 +1,22 @@
 import { describe, test, expect } from 'vitest';
 import policy from '../policy/policy.json';
-import { compareTeams, teamIdFromName } from '../src/core/model.js';
+import { compareTeams, teamIdFromName, firstPickGender } from '../src/core/model.js';
 
-const state = (teams) => ({ policy, seasonStartYear: 2026, teams });
-const sorted = (teams) => [...teams].sort(compareTeams(state(teams))).map((t) => t.id);
+const state = (teams, seasonStartYear = 2026) => ({ policy, seasonStartYear, teams });
+const sorted = (teams, year) => [...teams].sort(compareTeams(state(teams, year))).map((t) => t.id);
 
 describe('compareTeams', () => {
-  test('youngest first, girls before boys, then name', () => {
-    const teams = [
-      { id: 'p9', name: 'P9', gender: 'P', birthYears: [2017] },
-      { id: 'senior', name: 'Damlaget', gender: 'F', birthYears: [2000] },
-      { id: 'f9b', name: 'F9 B', gender: 'F', birthYears: [2017] },
-      { id: 'f9a', name: 'F9 A', gender: 'F', birthYears: [2017] },
-      { id: 'x9', name: 'Mix', gender: 'X', birthYears: [2017] },
-    ];
-    expect(sorted(teams)).toEqual(['f9a', 'f9b', 'p9', 'x9', 'senior']);
+  const mixed = [
+    { id: 'p9', name: 'P9', gender: 'P', birthYears: [2017] },
+    { id: 'senior', name: 'Damlaget', gender: 'F', birthYears: [2000] },
+    { id: 'f9b', name: 'F9 B', gender: 'F', birthYears: [2017] },
+    { id: 'f9a', name: 'F9 A', gender: 'F', birthYears: [2017] },
+    { id: 'x9', name: 'Mix', gender: 'X', birthYears: [2017] },
+  ];
+  test('youngest first, then the gender that picks first this season, then mix, then name', () => {
+    // 2027 is odd: girls pick first. 2026 is even: boys pick first.
+    expect(sorted(mixed, 2027)).toEqual(['f9a', 'f9b', 'p9', 'x9', 'senior']);
+    expect(sorted(mixed, 2026)).toEqual(['p9', 'f9a', 'f9b', 'x9', 'senior']);
   });
   test('team without grade uses the group first grade, without group last', () => {
     const teams = [
@@ -28,6 +30,20 @@ describe('compareTeams', () => {
     const teams = [{ id: 'b', name: 'B', gender: 'P', birthYears: [2010] }, { id: 'a', name: 'A', gender: 'F', birthYears: [2018] }];
     sorted(teams);
     expect(teams.map((t) => t.id)).toEqual(['b', 'a']);
+  });
+});
+
+describe('firstPickGender', () => {
+  test('girls pick first in seasons starting an odd year, boys in even years', () => {
+    expect(policy.firstPickSameGrade).toEqual({ oddStartYear: 'F', evenStartYear: 'P' });
+    expect(firstPickGender(policy, 2027)).toBe('F');
+    expect(firstPickGender(policy, 2026)).toBe('P');
+  });
+  test('falls back to the same rule for a saved policy without the setting', () => {
+    const old = { ...policy };
+    delete old.firstPickSameGrade;
+    expect(firstPickGender(old, 2027)).toBe('F');
+    expect(firstPickGender(old, 2028)).toBe('P');
   });
 });
 

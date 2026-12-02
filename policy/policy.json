@@ -24,6 +24,10 @@
       "tue"
     ]
   },
+  "firstPickSameGrade": {
+    "oddStartYear": "F",
+    "evenStartYear": "P"
+  },
   "groups": [
     {
       "id": "fsk-ak2",

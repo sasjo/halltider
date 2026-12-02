@@ -152,14 +152,31 @@ function sortGrade(team, state) {
 }
 
 /** Comparator: youngest first, girls before boys (F < P < X), then name. Does not change state.teams. */
+/**
+ * Gender ('F' or 'P') that picks first when a girls' and a boys' team in the same grade pick in the same round.
+ * They take turns: girls in seasons starting an odd year, boys in even years (policy section 3, step 4).
+ * A saved policy without the setting gets the same rule.
+ */
+export function firstPickGender(policy, seasonStartYear) {
+  const rule = policy?.firstPickSameGrade ?? { oddStartYear: 'F', evenStartYear: 'P' };
+  return Math.abs(seasonStartYear) % 2 === 1 ? rule.oddStartYear : rule.evenStartYear;
+}
+
+/** 0 for the gender that picks first this season, 1 for the other, 2 for mixed or unknown. */
+export function pickRank(team, firstGender) {
+  if (team.gender === firstGender) return 0;
+  return team.gender === 'F' || team.gender === 'P' ? 1 : 2;
+}
+
 export function compareTeams(state) {
+  const first = firstPickGender(state.policy, state.seasonStartYear);
   return (a, b) => {
     const ga = sortGrade(a, state);
     const gb = sortGrade(b, state);
     if (ga !== gb) return ga < gb ? -1 : 1;
-    const sa = String(a.gender ?? '');
-    const sb = String(b.gender ?? '');
-    if (sa !== sb) return sa < sb ? -1 : 1;
+    const ra = pickRank(a, first);
+    const rb = pickRank(b, first);
+    if (ra !== rb) return ra - rb;
     return String(a.name ?? '').localeCompare(String(b.name ?? ''), 'sv');
   };
 }
