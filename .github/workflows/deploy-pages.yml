@@ -1,6 +1,6 @@
-# Kör testerna, bygger appen och publicerar dist/ på GitHub Pages vid varje push till main.
-# Kräver en gång: Settings → Pages → Source: "GitHub Actions".
-name: Publicera på GitHub Pages
+# Runs the tests, builds the app and publishes dist/ to GitHub Pages on every push to main.
+# One-time setup: Settings → Pages → Source: "GitHub Actions".
+name: Deploy to GitHub Pages
 
 on:
   push:
