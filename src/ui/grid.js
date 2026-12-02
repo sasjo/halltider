@@ -22,10 +22,9 @@ export function slotStarts(hall) {
   return out;
 }
 
-/** Dagar med någon tillgänglighet, i veckoordning. */
-export function hallDays(hall) {
-  const set = new Set((hall.availability ?? []).map((a) => a.day));
-  return DAYS.filter((d) => set.has(d));
+/** Alla veckans dagar. Dagar utan tillgänglighet visas grå i rastret. */
+export function hallDays() {
+  return [...DAYS];
 }
 
 /** Delkolumner: en per dag, eller två (A, B) per dag i hall med två halvor. */

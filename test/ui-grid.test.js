@@ -18,14 +18,16 @@ describe('grid', () => {
   it('bounds, rader och dagar', () => {
     expect(hallBounds(sundis)).toEqual({ start: 600, end: 1320 });
     expect(slotStarts(sundis)).toHaveLength(24);
-    expect(hallDays(sundis)).toEqual(['mon', 'thu', 'sun']);
+    // Alla veckans dagar visas, även dagar utan tillgänglighet (de blir grå).
+    expect(hallDays(sundis)).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
     expect(hallBounds({ availability: [] })).toBeNull();
   });
 
   it('delkolumner A/B för två halvor, en för en halva', () => {
-    expect(subColumns(sundis)).toHaveLength(6);
+    expect(subColumns(sundis)).toHaveLength(14); // 7 dagar × A/B
     expect(subColumns(sundis)[1]).toEqual({ day: 'mon', half: 'B' });
-    expect(subColumns(skolan)).toEqual([{ day: 'tue', half: 'full' }]);
+    expect(subColumns(skolan)).toHaveLength(7);
+    expect(subColumns(skolan)[1]).toEqual({ day: 'tue', half: 'full' });
     expect(headerRows(sundis)).toBe(2);
     expect(headerRows(skolan)).toBe(1);
   });
@@ -37,9 +39,10 @@ describe('grid', () => {
     const b = layoutBlock(sundis, { day: 'mon', half: 'B', from: '16:00', to: '17:30' });
     expect(b).toMatchObject({ col: 3, rowSpan: 3 });
     const full = layoutBlock(sundis, { day: 'thu', half: 'full', from: '19:00', to: '20:00' });
-    expect(full).toMatchObject({ col: 4, colSpan: 2 });
-    expect(layoutBlock(sundis, { day: 'wed', half: 'A', from: '16:00', to: '17:00' })).toBeNull();
-    expect(layoutBlock(skolan, { day: 'tue', half: 'full', from: '16:00', to: '17:00' })).toMatchObject({ col: 2, colSpan: 1, row: 2, rowSpan: 2 });
+    expect(full).toMatchObject({ col: 8, colSpan: 2 }); // mån 2–3, tis 4–5, ons 6–7, tor 8–9
+    // Onsdag visas (grå) även utan tillgänglighet.
+    expect(layoutBlock(sundis, { day: 'wed', half: 'A', from: '16:00', to: '17:00' })).toMatchObject({ col: 6, colSpan: 1 });
+    expect(layoutBlock(skolan, { day: 'tue', half: 'full', from: '16:00', to: '17:00' })).toMatchObject({ col: 3, colSpan: 1, row: 2, rowSpan: 2 });
   });
 
   it('isAvailable respekterar luckor', () => {
@@ -49,8 +52,9 @@ describe('grid', () => {
   });
 
   it('cellsOf ger en cell per delkolumn och rad', () => {
-    expect(cellsOf(sundis)).toHaveLength(24 * 6);
-    expect(cellsOf(skolan).filter((c) => !c.available)).toHaveLength(2);
+    expect(cellsOf(sundis)).toHaveLength(24 * 14);
+    expect(cellsOf(sundis).filter((c) => c.day === 'wed').every((c) => !c.available)).toBe(true);
+    expect(cellsOf(skolan).filter((c) => c.day === 'tue' && !c.available)).toHaveLength(2);
   });
 
   it('targetFor: cell -> tid/halva', () => {

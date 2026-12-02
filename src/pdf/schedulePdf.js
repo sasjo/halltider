@@ -54,9 +54,9 @@ function drawHall(doc, state, hall, logo) {
   const opens = (state.openActivities ?? []).filter(inHall);
   const entries = (state.schedule ?? []).filter(inHall);
 
-  const days = DAYS.filter((d) => avail.some((a) => a.day === d)
-    || [...locked, ...opens, ...entries].some((x) => x.day === d));
-  if (days.length === 0) {
+  // Alla veckans dagar visas; dagar utan tillgänglighet blir grå.
+  const days = [...DAYS];
+  if (avail.length === 0 && locked.length + opens.length + entries.length === 0) {
     doc.setFontSize(11);
     doc.text('Hallen har inga tillgängliga tider.', MARGIN, 30);
     return;
