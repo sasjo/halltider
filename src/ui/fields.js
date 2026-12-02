@@ -1,6 +1,6 @@
-// Rena hjälpfunktioner för formulär och sammanfattningar.
+// Pure helper functions for forms and summaries.
 
-/** "2012, 2013" -> [2012, 2013]. Ogiltiga värden ignoreras. */
+/** "2012, 2013" -> [2012, 2013]. Invalid values are ignored. */
 export function parseBirthYears(text) {
   return String(text ?? '')
     .split(/[\s,;]+/)
@@ -13,7 +13,7 @@ export function formatBirthYears(years) {
   return (years ?? []).join(', ');
 }
 
-/** Tomt -> null; heltal >= min -> tal; annars undefined (ogiltigt). */
+/** Empty -> null; integer >= min -> number; otherwise undefined (invalid). */
 export function parseOptionalInt(text, min = 0) {
   const s = String(text ?? '').trim();
   if (s === '') return null;
@@ -22,7 +22,7 @@ export function parseOptionalInt(text, min = 0) {
   return n >= min ? n : undefined;
 }
 
-/** Byter id på ett lag och uppdaterar referenser. Kastar Error vid tomt eller dubblerat id. */
+/** Changes the id of a team and updates references. Throws Error on empty or duplicate id. */
 export function renameTeamId(state, oldId, newId) {
   const id = String(newId ?? '').trim();
   if (!id) throw new Error('Id får inte vara tomt.');
@@ -38,7 +38,7 @@ export function renameTeamId(state, oldId, newId) {
   }
 }
 
-/** Nästa lediga id med prefix, t.ex. lb-1, lb-2. */
+/** Next free id with prefix, e.g. lb-1, lb-2. */
 export function nextId(prefix, existing) {
   const used = new Set(existing);
   let n = 1;
@@ -46,7 +46,7 @@ export function nextId(prefix, existing) {
   return `${prefix}-${n}`;
 }
 
-/** Grupperar valideringsanmärkningar per pass. */
+/** Groups validation findings per session. */
 export function violationsByEntry(violations) {
   const map = new Map();
   for (const v of violations ?? []) {
@@ -57,7 +57,7 @@ export function violationsByEntry(violations) {
   return map;
 }
 
-/** Poäng, saknade policypass och extratider för en genererad variant. */
+/** Score, missing policy sessions and extra time for a generated variant. */
 export function variantSummary(result) {
   const report = result.report ?? [];
   return {

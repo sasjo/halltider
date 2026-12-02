@@ -40,14 +40,14 @@ const report = [
 
 const text = (doc) => doc.output();
 
-test('en sida per hall plus rapportsida', () => {
+test('one page per hall plus a report page', () => {
   expect(buildSchedulePdf(fixture()).getNumberOfPages()).toBe(2);
   const doc = buildSchedulePdf(fixture(), { report });
   expect(doc.getNumberOfPages()).toBe(3);
   expect(doc.internal.pageSize.getWidth()).toBeGreaterThan(doc.internal.pageSize.getHeight());
 });
 
-test('rubriker, lagnamn, etiketter och byten finns i PDF:en', () => {
+test('headings, team names, labels and swaps are in the PDF', () => {
   const t = text(buildSchedulePdf(fixture(), { report }));
   expect(t).toContain('Sundis');
   expect(t).toContain('Sunderbyskolan');
@@ -65,7 +65,7 @@ test('rubriker, lagnamn, etiketter och byten finns i PDF:en', () => {
   expect(t).toContain('Version 3');
 });
 
-test('grunddata 2026/27 med tomt schema kastar inte', () => {
+test('seed data 2026/27 with empty schedule does not throw', () => {
   const raw = JSON.parse(readFileSync(new URL('../data/sasong-2026-2027.json', import.meta.url), 'utf8'));
   const state = normalizeState(raw);
   const doc = buildSchedulePdf(state);
@@ -75,7 +75,7 @@ test('grunddata 2026/27 med tomt schema kastar inte', () => {
 
 const md = readFileSync(new URL('../docs/halltidspolicy.md', import.meta.url), 'utf8');
 
-test('policy-PDF innehåller rubriker men ingen rå markdown', () => {
+test('policy PDF contains headings but no raw markdown', () => {
   const doc = buildPolicyPdf(md);
   expect(doc.getNumberOfPages()).toBeGreaterThan(1);
   expect(doc.internal.pageSize.getWidth()).toBeLessThan(doc.internal.pageSize.getHeight());
@@ -84,7 +84,7 @@ test('policy-PDF innehåller rubriker men ingen rå markdown', () => {
   expect(t).toContain('Grundprinciper');
   expect(t).toContain('Tider per');
   expect(t).toContain('Att avst');
-  expect(t).not.toMatch(/\*\*[^*\s)][^*]*\*\*/); // inga råa fetstilspar
+  expect(t).not.toMatch(/\*\*[^*\s)][^*]*\*\*/); // no raw bold pairs
   expect(t).not.toContain('|---');
   expect(t).not.toContain('## ');
   expect(t).toContain('Sida 1');
@@ -92,7 +92,7 @@ test('policy-PDF innehåller rubriker men ingen rå markdown', () => {
 
 const logoDataUrl = `data:image/png;base64,${readFileSync(new URL('../src/assets/byn-basket-logo-400.png', import.meta.url)).toString('base64')}`;
 
-test('policy-PDF med logga och sidfot kastar inte', () => {
+test('policy PDF with logo and footer does not throw', () => {
   expect(() => buildPolicyPdf(md)).not.toThrow();
   const doc = buildPolicyPdf(md, { logoDataUrl });
   const t = text(doc);
@@ -101,7 +101,7 @@ test('policy-PDF med logga och sidfot kastar inte', () => {
   expect(doc.getNumberOfPages()).toBeGreaterThan(1);
 });
 
-test('fotnots-asterisker bevaras och fetstil tolkas', () => {
+test('footnote asterisks are kept and bold is parsed', () => {
   const t = text(buildPolicyPdf('# Titel\n\nText med **fet** och \\* markering.\n\n\\** Dubbel.\n\n| A | B |\n|---|---|\n| \\* x | y |\n'));
   expect(t).toContain('och * markering');
   expect(t).toContain('(** Dubbel');
@@ -112,6 +112,6 @@ test('fotnots-asterisker bevaras och fetstil tolkas', () => {
   expect(full).toContain('(** Sektionsstyrelsen');
 });
 
-test('schema-PDF med logga kastar inte', () => {
+test('schedule PDF with logo does not throw', () => {
   expect(() => buildSchedulePdf(fixture(), { report, logoDataUrl })).not.toThrow();
 });

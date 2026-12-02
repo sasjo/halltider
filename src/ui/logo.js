@@ -2,7 +2,7 @@ import logoUrl from '../assets/byn-basket-logo-400.png';
 
 let cached = null;
 
-/** Hämtar loggan som data-URL (för PDF-export). Returnerar undefined om den inte kan laddas. */
+/** Fetches the logo as a data URL (for PDF export). Returns undefined if it cannot be loaded. */
 export function loadLogoDataUrl() {
   cached ||= fetch(logoUrl)
     .then((r) => r.blob())

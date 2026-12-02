@@ -7,9 +7,9 @@ import { generate, generateVariants } from '../src/core/generator.js';
 import { validate } from '../src/core/validate.js';
 import { mulberry32 } from '../src/core/rng.js';
 
-// Nuläget före förbättringen (bästa varianten av generateVariants(grunddata, { count: 10 })):
-// seed 113, score 7.175, 11 pass på fel huvuddag (varav 3 mellanstadiet), 12 brutna block,
-// 1 varning (P11/12 tränar 3 dagar i rad).
+// State before the improvement (best variant of generateVariants(seedData, { count: 10 })):
+// seed 113, score 7.175, 11 sessions on the wrong main day (3 of them middle school), 12 broken blocks,
+// 1 warning (P11/12 trains 3 days in a row).
 const BASELINE = { mainDayViolations: 11, ak46MainDayViolations: 3, genderSwitches: 12, warnings: 1 };
 
 const ALL_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -29,30 +29,30 @@ const e = (teamId, day, from, to, half = 'A', extra = {}) => ({
   id: `e${++n}`, hall: 'sundis', day, from, to, half, teamId, kind: 'policy', locked: false, ...extra,
 });
 
-describe('huvuddag per kön', () => {
-  test('policy.genderMainDays: flickor måndag, pojkar tisdag', () => {
+describe('main day per gender', () => {
+  test('policy.genderMainDays: girls Monday, boys Tuesday', () => {
     expect(policy.genderMainDays).toEqual({ F: ['mon'], P: ['tue'] });
     const info = mainDayInfo(policy);
     expect(isMainDayViolation(info, 'F', 'mon')).toBe(false);
     expect(isMainDayViolation(info, 'F', 'tue')).toBe(true);
     expect(isMainDayViolation(info, 'P', 'mon')).toBe(true);
     expect(isMainDayViolation(info, 'P', 'tue')).toBe(false);
-    expect(isMainDayViolation(info, 'P', 'thu')).toBe(false); // övriga dagar delas
-    expect(isMainDayViolation(info, 'X', 'mon')).toBe(false); // neutralt lag
+    expect(isMainDayViolation(info, 'P', 'thu')).toBe(false); // other days are shared
+    expect(isMainDayViolation(info, 'X', 'mon')).toBe(false); // neutral team
   });
 
-  test('blockReport räknar pass på fel huvuddag, per grupp', () => {
+  test('blockReport counts sessions on the wrong main day, per group', () => {
     const s = mkState({
       halls: [sundis(every(ALL_DAYS, '16:00', '22:00'))],
       teams: [team('F5', 5, 'F'), team('P5', 5, 'P'), team('X5', 5, 'X'), team('P9', 9, 'P')],
     });
     const sch = [
-      e('F5', 'tue', '16:00', '17:00'), // fel
+      e('F5', 'tue', '16:00', '17:00'), // wrong
       e('F5', 'fri', '16:00', '17:00'),
       e('P5', 'tue', '17:00', '18:00'),
       e('P5', 'fri', '17:00', '18:00'),
       e('X5', 'mon', '16:00', '17:00'),
-      e('P9', 'mon', '19:00', '20:00', 'A', { kind: 'extra' }), // fel (extratid)
+      e('P9', 'mon', '19:00', '20:00', 'A', { kind: 'extra' }), // wrong (extra time)
       e('P9', 'thu', '19:00', '20:00'),
     ];
     const r = blockReport(s, sch);
@@ -64,20 +64,20 @@ describe('huvuddag per kön', () => {
   });
 });
 
-describe('brutna block (flick- och pojklag direkt efter varandra)', () => {
+describe('broken blocks (girls and boys teams directly after each other)', () => {
   const s = () =>
     mkState({
       halls: [sundis(every(ALL_DAYS, '16:00', '22:00'))],
       teams: [team('F7', 7, 'F'), team('F8', 8, 'F'), team('P7', 7, 'P'), team('P8', 8, 'P'), team('X8', 8, 'X')],
     });
 
-  test('byten räknas per halva mellan angränsande pass, helplan i båda halvorna', () => {
+  test('swaps are counted per half between adjacent sessions, full court in both halves', () => {
     const sch = [
       e('F7', 'thu', '19:00', '20:00', 'A'),
-      e('P7', 'thu', '20:00', '21:00', 'A'), // byte i A
+      e('P7', 'thu', '20:00', '21:00', 'A'), // swap in A
       e('F8', 'thu', '19:00', '20:00', 'B'),
-      e('X8', 'thu', '20:00', '21:00', 'B'), // X hoppas över
-      e('P8', 'thu', '21:00', '22:00', 'full'), // A: P7→P8 inget byte; B: F8→P8 byte
+      e('X8', 'thu', '20:00', '21:00', 'B'), // X is skipped
+      e('P8', 'thu', '21:00', '22:00', 'full'), // A: P7→P8 no swap; B: F8→P8 swap
     ];
     const r = blockReport(s(), sch);
     expect(r.genderSwitches).toBe(2);
@@ -85,7 +85,7 @@ describe('brutna block (flick- och pojklag direkt efter varandra)', () => {
     expect(r.perDay.sundis.thu.lanes.A).toEqual(['19:00–20:00 F7', '20:00–21:00 P7', '21:00–22:00 P8']);
   });
 
-  test('block av samma kön ger inga byten', () => {
+  test('blocks of the same gender give no swaps', () => {
     const sch = [
       e('F7', 'thu', '19:00', '20:00', 'A'),
       e('F8', 'thu', '20:00', '21:00', 'A'),
@@ -96,8 +96,8 @@ describe('brutna block (flick- och pojklag direkt efter varandra)', () => {
   });
 });
 
-describe('improveSchedule (lokal sökning)', () => {
-  // Mellanstadiet: ett pass mån/tis före 19 och ett på fredag. Start: flickor och pojkar huller om buller.
+describe('improveSchedule (local search)', () => {
+  // Middle school: one session Mon/Tue before 19 and one on Friday. Start: girls and boys all mixed up.
   function setup() {
     const s = mkState({
       halls: [sundis(every(['mon', 'tue', 'fri'], '16:00', '19:00'))],
@@ -125,7 +125,7 @@ describe('improveSchedule (lokal sökning)', () => {
   const toSchedule = (entries) =>
     entries.map((x) => ({ id: x.id, hall: x.hall, day: x.day, from: formatTime(x.f), to: formatTime(x.t), half: x.half, teamId: x.teamId, kind: x.kind, locked: false }));
 
-  test('flickor flyttas till måndag, pojkar till tisdag, i block – utan att lämna tidsfönstren', () => {
+  test('girls are moved to Monday, boys to Tuesday, in blocks - without leaving the time windows', () => {
     const { s, entries } = setup();
     const before = blockReport(s, toSchedule(entries));
     expect(before.mainDayViolations).toBe(4);
@@ -141,10 +141,10 @@ describe('improveSchedule (lokal sökning)', () => {
     }
   });
 
-  test('låsta pass och pass utan fönster rörs inte; deterministiskt per seed', () => {
+  test('locked sessions and sessions without windows are not touched; deterministic per seed', () => {
     const run = (seed) => {
       const { s, entries } = setup();
-      entries[0].locked = true; // P4 måndag låst
+      entries[0].locked = true; // P4 Monday locked
       improveSchedule({ state: s, entries, rng: mulberry32(seed) });
       return entries;
     };
@@ -154,7 +154,7 @@ describe('improveSchedule (lokal sökning)', () => {
   });
 });
 
-describe('grunddata 2026/27: huvuddag och block', () => {
+describe('seed data 2026/27: main day and blocks', () => {
   let state;
   let variants;
   let best;
@@ -167,7 +167,7 @@ describe('grunddata 2026/27: huvuddag och block', () => {
     best = variants[0];
   });
 
-  test('policyuppfyllelsen är oförändrad: alla 20 lag ok, inga fel, inget oplacerat', () => {
+  test('policy fulfilment is unchanged: all 20 teams ok, no errors, nothing unplaced', () => {
     expect(best.report).toHaveLength(20);
     expect(best.report.filter((r) => r.status === 'missing')).toEqual([]);
     expect(best.unplaced).toEqual([]);
@@ -176,7 +176,7 @@ describe('grunddata 2026/27: huvuddag och block', () => {
     expect(v.filter((x) => x.severity === 'warning').length).toBeLessThanOrEqual(BASELINE.warnings);
   });
 
-  test('mellanstadiet: 0 pass på fel huvuddag (flickor måndag, pojkar tisdag)', () => {
+  test('middle school: 0 sessions on the wrong main day (girls Monday, boys Tuesday)', () => {
     const r = blockReport(state, best.schedule);
     expect(r.mainDayViolationsByGroup['ak4-6'] ?? 0).toBe(0);
     for (const id of ['F16', 'F15', 'F14']) {
@@ -187,15 +187,15 @@ describe('grunddata 2026/27: huvuddag och block', () => {
     }
   });
 
-  test('klart färre pass på fel huvuddag och brutna block än före förbättringen', () => {
+  test('clearly fewer sessions on the wrong main day and broken blocks than before the improvement', () => {
     const r = blockReport(state, best.schedule);
-    // 11 → 7 och 12 → 7. Färre än 7 på fel huvuddag går bara om öppen verksamhet på söndag kväll
-    // trängs undan (nivå 1); åk 3 F17 måste ligga tisdag eftersom fredag 16–19 är full.
+    // 11 → 7 and 12 → 7. Fewer than 7 on the wrong main day is only possible if open activities on Sunday evening
+    // are pushed out (tier 1); grade 3 F17 must be on Tuesday because Friday 16–19 is full.
     expect(r.mainDayViolations).toBeLessThanOrEqual(BASELINE.mainDayViolations - 4);
     expect(r.genderSwitches).toBeLessThanOrEqual(BASELINE.genderSwitches - 4);
   });
 
-  test('alla varianter: inga fel, alla policypass, och fortfarande under ~2 s', () => {
+  test('all variants: no errors, all policy sessions, and still under ~2 s', () => {
     expect(ms).toBeLessThan(2000);
     for (const v of variants) {
       expect(validate(state, v.schedule).filter((x) => x.severity === 'error')).toEqual([]);
@@ -203,7 +203,7 @@ describe('grunddata 2026/27: huvuddag och block', () => {
     }
   });
 
-  test('generate är deterministiskt per seed även med lokal sökning', () => {
+  test('generate is deterministic per seed also with local search', () => {
     expect(generate(state, { seed: 42 })).toEqual(generate(state, { seed: 42 }));
   });
 });

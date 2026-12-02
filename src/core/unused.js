@@ -1,9 +1,9 @@
-// Oanvänd halltid: tillgänglig tid som varken är bokad, öppen verksamhet eller lagpass.
+// Unused hall time: available time that is neither booked, open activities nor a team session.
 import { DAYS, parseTime, formatTime } from './model.js';
 
 /**
- * Returnerar lediga intervall per hall, dag och planhalva, sammanslagna.
- * Tid där båda halvorna är lediga redovisas som half 'full'.
+ * Returns free intervals per hall, day and court half, merged.
+ * Time where both halves are free is reported as half 'full'.
  * @returns {{ hall, day, from, to, half: 'A'|'B'|'full' }[]}
  */
 export function unusedTime(state, schedule = state.schedule ?? []) {
@@ -18,7 +18,7 @@ export function unusedTime(state, schedule = state.schedule ?? []) {
       if (avail.length === 0) continue;
       const items = busy.filter((b) => b.hall === hall.id && b.day === day);
 
-      // Lediga halvor per tidslucka.
+            // Free halves per time gap.
       const slots = new Map();
       for (const a of avail) {
         for (let t = parseTime(a.from); t < parseTime(a.to); t += step) {
@@ -27,7 +27,7 @@ export function unusedTime(state, schedule = state.schedule ?? []) {
         }
       }
 
-      // Sammanfoga angränsande luckor med samma lediga halvor.
+            // Merge adjacent gaps with the same free halves.
       let run = null;
       const flush = () => { if (run) out.push({ hall: hall.id, day, from: formatTime(run.from), to: formatTime(run.to), half: run.half }); run = null; };
       for (const t of [...slots.keys()].sort((x, y) => x - y)) {

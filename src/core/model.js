@@ -1,24 +1,24 @@
-// Datamodell för halltidsappen. Ren logik utan DOM.
+// Data model for the hall-time app. Pure logic, no DOM.
 //
-// Tillstånd (det som sparas i JSON-filen och i localStorage):
+// State (what is saved in the JSON file and in localStorage):
 // {
 //   app: 'halltider', version: 1,
 //   season: '2026/2027', seasonStartYear: 2026,
-//   policy: { ...policy/policy.json },            // kan justeras per säsong
+//   policy: { ...policy/policy.json },            // can be adjusted per season
 //   halls: [{ id, name, halves: 1|2, slotMinutes, availability: [{ day, from, to }] }],
 //   lockedBookings: [{ id, hall, day, from, to, half, label, kind: 'match'|'open'|'other' }],
-//   openActivities: [{ id, label, hall, day, from, to, half }],   // öppen verksamhet, steg 5
+//   openActivities: [{ id, label, hall, day, from, to, half }],   // open activities, step 5
 //   teams: [{ id, name, gender: 'F'|'P'|'X', birthYears: [], group?, squadSize: number|null,
 //             sessions?, declinedSessions?, declinesExtras?, wantsSunderbyskolanExtra?, note? }],
 //   schedule: [Entry], swaps: [{ id, a, b, note, at }], meta: {}
 // }
 //
-// Entry (ett pass i schemat):
+// Entry (one session in the schedule):
 // { id, hall, day, from, to, half: 'A'|'B'|'full', teamId: string|null, label?,
 //   kind: 'policy'|'extra'|'open', locked: boolean, manual?: boolean }
 //
-// half: 'A' och 'B' är de två halvplanerna i en hall med halves: 2. 'full' är hela hallen.
-// I en hall med halves: 1 är alla pass 'full'.
+// half: 'A' and 'B' are the two half courts in a hall with halves: 2. 'full' is the whole hall.
+// In a hall with halves: 1 all sessions are 'full'.
 
 import defaultPolicy from '../../policy/policy.json';
 
@@ -41,7 +41,7 @@ export function formatTime(min) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-/** Årskurs för laget säsongen som startar seasonStartYear. Sammanslagna lag räknas till äldsta årskullen. */
+/** Grade of the team for the season starting at seasonStartYear. Merged teams count as the oldest birth year. */
 export function gradeOf(team, seasonStartYear) {
   if (!team.birthYears || team.birthYears.length === 0) return null;
   return seasonStartYear - Math.min(...team.birthYears) - 6;
@@ -60,7 +60,7 @@ export function groupOf(team, policy, seasonStartYear) {
   return g;
 }
 
-/** Antal policytider laget ska ha: styrelsens beslut eller policyns standard, minus avstådda tider. */
+/** Number of policy sessions the team should have: the board's decision or the policy default, minus waived sessions. */
 export function requiredSessions(team, group) {
   const base = team.sessions ?? group.sessions;
   return Math.max(0, base - (team.declinedSessions ?? 0));
@@ -71,7 +71,7 @@ export function fullCourtEligible(team, group, policy) {
   return typeof team.squadSize === 'number' && team.squadSize >= policy.fullCourtMinSquad;
 }
 
-/** Steg för passens starttider i hallen (t.ex. 60 = bara hela timmar). Standard: hallens rutstorlek. */
+/** Step for session start times in the hall (e.g. 60 = whole hours only). Default: the hall's grid size. */
 export function startStep(hall) {
   return hall.startMinutes ?? hall.slotMinutes ?? 30;
 }
@@ -93,7 +93,7 @@ export function createEmptyState(policy = defaultPolicy) {
   };
 }
 
-/** Läser in ett tillstånd (t.ex. från importerad JSON), fyller i standardvärden och kontrollerar det. */
+/** Loads a state (e.g. from imported JSON), fills in defaults and validates it. */
 export function normalizeState(raw) {
   if (!raw || raw.version !== STATE_VERSION) {
     throw new Error(`Filen har version ${raw?.version}, appen kan läsa version ${STATE_VERSION}`);
@@ -143,15 +143,15 @@ function checkInterval(x, where) {
   if (parseTime(x.from) >= parseTime(x.to)) throw new Error(`Starttid efter sluttid i ${where}`);
 }
 
-/** Lagets sorteringsålder: årskurs, annars gruppens lägsta årskurs, annars Infinity (sist). */
+/** Sort age of the team: grade, otherwise the group's lowest grade, otherwise Infinity (last). */
 function sortGrade(team, state) {
   const grade = gradeOf(team, state.seasonStartYear);
   if (grade !== null) return grade;
   const g = team.group ? state.policy?.groups?.find((x) => x.id === team.group) : null;
-  return g ? g.grades[1] : Infinity; // utan födelseår: sist i gruppen
+  return g ? g.grades[1] : Infinity; // without birth year: last in the group
 }
 
-/** Jämförare: yngst först, flickor före pojkar (F < P < X), därefter namn. Ändrar inte state.teams. */
+/** Comparator: youngest first, girls before boys (F < P < X), then name. Does not change state.teams. */
 export function compareTeams(state) {
   return (a, b) => {
     const ga = sortGrade(a, state);
@@ -164,7 +164,7 @@ export function compareTeams(state) {
   };
 }
 
-/** Id från namn: 'F11/12' -> 'f11-12'; dubbletter får -2, -3 ... */
+/** Id from name: 'F11/12' -> 'f11-12'; duplicates get -2, -3 ... */
 export function teamIdFromName(name, existingIds = []) {
   const base = String(name ?? '')
     .toLowerCase()

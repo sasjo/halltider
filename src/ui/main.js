@@ -45,7 +45,7 @@ const ctx = {
   ui,
   analysis,
   set(next) { state = next; ctx.touch({ render: true }); },
-  /** Anropas efter en ändring: sparar, räknar om kontrollen och ritar om om så önskas. */
+    /** Called after a change: saves, recomputes the validation and redraws if requested. */
   touch({ render = true } = {}) {
     saveState(storage, state) || (ctx.warnedStorage ||= (toast('Kunde inte autospara i webbläsaren. Exportera JSON för att inte tappa ändringar.', 'error'), true));
     recompute();

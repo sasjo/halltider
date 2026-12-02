@@ -1,25 +1,25 @@
-// Validering av ett schema mot hårda krav och policyn, samt policyrapport per lag.
-// Exporterar också små hjälpfunktioner som generatorn återanvänder.
+// Validation of a schedule against hard requirements and the policy, plus a policy report per team.
+// Also exports small helper functions that the generator reuses.
 
 import { DAYS, DAY_NAMES, parseTime, gradeOf, groupOf, requiredSessions, fullCourtEligible, startStep } from './model.js';
 
-// ---------- hjälpfunktioner ----------
+// ---------- helpers ----------
 
-/** Halvor som ett pass upptar. I hall med en halva är allt 'full'. */
+/** Halves that a session occupies. In a one-half hall everything is 'full'. */
 export function halvesOf(hall, half) {
   if (!hall || hall.halves !== 2) return ['full'];
   if (!half || half === 'full') return ['A', 'B'];
   return [half];
 }
 
-/** Ligger [from, to) (minuter) helt inom något av hallens tillgängliga intervall den dagen? */
+/** Does [from, to) (minutes) lie entirely within one of the hall's available intervals that day? */
 export function withinAvailability(hall, day, from, to) {
   return (hall.availability ?? []).some(
     (a) => a.day === day && parseTime(a.from) <= from && to <= parseTime(a.to),
   );
 }
 
-/** Passar passet (dag + tider i minuter) i ett tidsfönster { days, from?, to? }? */
+/** Does the session (day + times in minutes) fit in a time window { days, from?, to? }? */
 export function fitsWindow(day, from, to, w) {
   if (!w.days.includes(day)) return false;
   if (w.from && from < parseTime(w.from)) return false;
@@ -29,14 +29,14 @@ export function fitsWindow(day, from, to, w) {
 
 export const fitsAny = (day, from, to, windows = []) => windows.some((w) => fitsWindow(day, from, to, w));
 
-/** Primära tidsfönster för gruppen (windows + alla sessionWindows). */
+/** Primary time windows for the group (windows + all sessionWindows). */
 export function primaryWindows(group) {
   return [...(group.windows ?? []), ...(group.sessionWindows ?? []).flat()];
 }
 
 /**
- * Metadata per lag: grupp, årskurs, ålder för prioritet (senior utan födelseår räknas som äldst),
- * antal policypass och vikt för önskemål (äldre lag väger tyngre).
+ * Metadata per team: group, grade, age for priority (senior without birth year counts as oldest),
+ * number of policy sessions and weight for preferences (older teams weigh more).
  */
 export function teamMeta(state) {
   const map = new Map();
@@ -72,21 +72,21 @@ export function teamMeta(state) {
   return map;
 }
 
-/** Bryter passet mot helgregeln för ett lag med `trainings` träningar? */
+/** Does the session break the weekend rule for a team with `trainings` trainings? */
 export function breaksWeekendRule(policy, trainings, day, from) {
   const wr = policy.weekendRule;
   if (!wr) return false;
   return trainings <= wr.appliesToTeamsWithMaxSessions && wr.days.includes(day) && from < parseTime(wr.noTrainingBefore);
 }
 
-/** Längsta följd av dagar i rad (söndag → måndag räknas som i rad). */
+/** Longest run of consecutive days (Sunday → Monday counts as consecutive). */
 export function longestRun(daySet) {
   if (daySet.size === 0) return 0;
   if (daySet.size >= 7) return 7;
   const has = DAYS.map((d) => daySet.has(d));
   let best = 0;
   for (let i = 0; i < 7; i++) {
-    if (!has[i] || has[(i + 6) % 7]) continue; // starta bara där en följd börjar
+    if (!has[i] || has[(i + 6) % 7]) continue; // only start where a run begins
     let n = 0;
     while (n < 7 && has[(i + n) % 7]) n++;
     best = Math.max(best, n);
@@ -94,7 +94,7 @@ export function longestRun(daySet) {
   return best;
 }
 
-/** Högsta tillåtna antal dagar i rad för ett lag med `trainings` träningar. */
+/** Maximum allowed consecutive days for a team with `trainings` trainings. */
 export function maxDaysInRow(policy, trainings) {
   const c = policy.consecutiveDays;
   if (!c) return 7;
@@ -110,7 +110,7 @@ function entryText(state, e, meta) {
   return `${who} ${DAY_NAMES[e.day] ?? e.day} ${e.from}–${e.to}`;
 }
 
-/** Kan lagets pass fördelas på gruppens sessionWindows (ett pass per fönster)? */
+/** Can the team's sessions be distributed over the group's sessionWindows (one session per window)? */
 function matchesSessionWindows(entries, sessionWindows) {
   const k = sessionWindows.length;
   const need = Math.min(entries.length, k);
@@ -136,8 +136,8 @@ function matchesSessionWindows(entries, sessionWindows) {
 // ---------- validate ----------
 
 /**
- * Kontrollerar ett schema. error = krock, utanför hallens tid, fler pass per dag än tillåtet,
- * okänt lag/hall, ogiltig halva. warning = avvikelser från policyn.
+ * Checks a schedule. error = clash, outside hall hours, more sessions per day than allowed,
+ * unknown team/hall, invalid half. warning = deviations from the policy.
  */
 export function validate(state, schedule = state.schedule) {
   const out = [];
@@ -146,7 +146,7 @@ export function validate(state, schedule = state.schedule) {
   const meta = teamMeta(state);
   const add = (severity, code, message, extra = {}) => out.push({ ...extra, severity, code, message });
 
-  // --- per pass
+    // --- per session
   const valid = [];
   for (const e of schedule) {
     const hall = halls.get(e.hall);
@@ -180,7 +180,7 @@ export function validate(state, schedule = state.schedule) {
     valid.push({ e, hall, f, t });
   }
 
-  // --- krockar (inklusive låsta bokningar)
+    // --- clashes (including locked bookings)
   const bookings = (state.lockedBookings ?? [])
     .filter((b) => halls.has(b.hall))
     .map((b) => ({ e: b, hall: halls.get(b.hall), f: parseTime(b.from), t: parseTime(b.to), booking: true }));
@@ -202,7 +202,7 @@ export function validate(state, schedule = state.schedule) {
     }
   }
 
-  // --- per lag
+    // --- per team
   const byTeam = new Map();
   for (const e of schedule) {
     if (!e.teamId || !meta.has(e.teamId)) continue;
@@ -220,7 +220,7 @@ export function validate(state, schedule = state.schedule) {
     const g = m.group;
     const trainings = m.required;
 
-    // max pass per dag
+        // max sessions per day
     const perDay = new Map();
     for (const e of entries) perDay.set(e.day, (perDay.get(e.day) ?? 0) + 1);
     for (const [day, n] of perDay) {
@@ -274,7 +274,7 @@ export function validate(state, schedule = state.schedule) {
       }
     }
 
-    // mellanstadiet m.fl.: ett pass per sessionWindow
+        // middle school etc.: one session per sessionWindow
     if (g.sessionWindows) {
       const pol = entries.filter((e) => isPolicy(e) && e.hall === g.hall);
       if (!matchesSessionWindows(pol, g.sessionWindows)) {
@@ -282,7 +282,7 @@ export function validate(state, schedule = state.schedule) {
       }
     }
 
-    // dagar i rad
+        // consecutive days
     const days = new Set(entries.map((e) => e.day));
     const run = longestRun(days);
     const maxRun = maxDaysInRow(policy, trainings);
@@ -292,7 +292,7 @@ export function validate(state, schedule = state.schedule) {
         : `${name} tränar ${run} dagar i rad (högst ${maxRun})`, { teamId: m.id });
     }
 
-    // antal policypass
+        // number of policy sessions
     const policyCount = entries.filter(isPolicy).length;
     if (policyCount < m.required) {
       add('warning', 'too-few-sessions', `${name} har ${policyCount} av ${m.required} policypass`, { teamId: m.id });

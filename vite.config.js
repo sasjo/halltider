@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 
-// Relativa sökvägar gör att bygget i dist/ fungerar var det än läggs upp:
-// i roten på en domän, i en undermapp (t.ex. GitHub Pages /halltider/) eller på klubbens webbhotell.
+// Relative paths make the build in dist/ work wherever it is hosted:
+// at the root of a domain, in a subfolder (e.g. GitHub Pages /halltider/) or on the club's web host.
 export default defineConfig({
   base: './',
 });

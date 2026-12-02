@@ -4,7 +4,7 @@ import { nextId } from './fields.js';
 
 const KIND_OPTIONS = [['match', 'Match'], ['open', 'Öppen'], ['other', 'Annat']];
 
-/** Generisk radredigerare för en lista av intervall. */
+/** Generic row editor for a list of intervals. */
 function listEditor(ctx, { title, items, columns, makeNew, onRemove, wrapList }) {
   const rows = items.map((item) => h('tr', {},
     columns.map((col) => h('td', {}, cellInput(ctx, item, col)))

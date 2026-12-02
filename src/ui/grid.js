@@ -1,9 +1,9 @@
-// Rasterlogik för veckoschemat. Ren logik utan DOM, så att dra-och-släpp kan läggas till senare.
+// Grid logic for the weekly schedule. Pure logic without DOM, so that drag-and-drop can be added later.
 import { DAYS, parseTime, formatTime } from '../core/model.js';
 
 const slotOf = (hall) => hall.slotMinutes || 30;
 
-/** Tidigaste start och senaste slut (minuter) över hallens availability, eller null. */
+/** Earliest start and latest end (minutes) across the hall's availability, or null. */
 export function hallBounds(hall) {
   const av = hall.availability ?? [];
   if (av.length === 0) return null;
@@ -13,7 +13,7 @@ export function hallBounds(hall) {
   };
 }
 
-/** Starttider (minuter) för alla rader i rastret. */
+/** Start times (minutes) for all rows in the grid. */
 export function slotStarts(hall) {
   const b = hallBounds(hall);
   if (!b) return [];
@@ -22,12 +22,12 @@ export function slotStarts(hall) {
   return out;
 }
 
-/** Alla veckans dagar. Dagar utan tillgänglighet visas grå i rastret. */
+/** All days of the week. Days without availability are shown grey in the grid. */
 export function hallDays() {
   return [...DAYS];
 }
 
-/** Delkolumner: en per dag, eller två (A, B) per dag i hall med två halvor. */
+/** Subcolumns: one per day, or two (A, B) per day in a hall with two halves. */
 export function subColumns(hall) {
   const halves = hall.halves === 2 ? ['A', 'B'] : ['full'];
   return hallDays(hall).flatMap((day) => halves.map((half) => ({ day, half })));
@@ -43,7 +43,7 @@ export function isAvailable(hall, day, minute) {
   );
 }
 
-/** Normaliserar planhalva: i hall med en halva är allt 'full'. */
+/** Normalizes court half: in a one-half hall everything is 'full'. */
 export function effectiveHalf(hall, half) {
   if (hall.halves !== 2) return 'full';
   return half === 'A' || half === 'B' ? half : 'full';
@@ -56,8 +56,8 @@ export function halvesOverlap(hall, a, b) {
 }
 
 /**
- * Placerar ett block (pass, låst bokning, öppen verksamhet) i rastret.
- * Returnerar 1-baserade grid-koordinater (kolumn 1 är tidskolumnen), eller null om blocket ligger utanför rastret.
+ * Places a block (session, locked booking, open activity) in the grid.
+ * Returns 1-based grid coordinates (column 1 is the time column), or null if the block lies outside the grid.
  */
 export function layoutBlock(hall, block) {
   const b = hallBounds(hall);
@@ -81,7 +81,7 @@ export function layoutBlock(hall, block) {
   };
 }
 
-/** Alla block i en hall som upptar tid: låsta bokningar, öppen verksamhet och pass. */
+/** All blocks in a hall that occupy time: locked bookings, open activities and sessions. */
 export function blocksInHall(state, hallId, { excludeEntryId } = {}) {
   return [
     ...state.lockedBookings.filter((x) => x.hall === hallId),
@@ -96,13 +96,13 @@ export function isOccupied(hall, blocks, day, half, minute) {
   );
 }
 
-/** Vilken tid/halva en klickad cell motsvarar, för ett pass som ska flyttas dit. */
+/** Which time/half a clicked cell corresponds to, for a session being moved there. */
 export function targetFor(hall, entry, day, half, minute) {
   const h = entry.half === 'full' ? 'full' : effectiveHalf(hall, half);
   return { hall: hall.id, day, from: formatTime(minute), half: hall.halves === 2 ? h : 'full' };
 }
 
-/** Kan passet ligga på målet? All tid måste vara tillgänglig och ledig (passet själv räknas inte). */
+/** Can the session be placed on the target? All time must be available and free (the session itself does not count). */
 export function canPlace(state, entry, target) {
   const hall = state.halls.find((h) => h.id === target.hall);
   if (!hall) return false;
@@ -116,7 +116,7 @@ export function canPlace(state, entry, target) {
   return true;
 }
 
-/** Rutnätets celler (en per delkolumn och rad) med klassificering. */
+/** The grid's cells (one per subcolumn and row) with classification. */
 export function cellsOf(hall) {
   const cols = subColumns(hall);
   const rows = slotStarts(hall);

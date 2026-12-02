@@ -1,17 +1,17 @@
-// PDF av halltidspolicyn (markdown) i A4 stående.
+// PDF of the hall-time policy (markdown) in A4 portrait.
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { marked } from 'marked';
 
 const M = 20;
-const FOOT = 18; // nedre marginal (plats för sidfot)
+const FOOT = 18; // bottom margin (room for the footer)
 const NAVY = [8, 33, 92];
 const YELLOW = [253, 227, 33];
 const INK = [34, 40, 56];
 const ZEBRA = [238, 242, 250];
 const HEADING = { 1: [20, 9], 2: [14, 7], 3: [11.5, 4] };
 
-/** Städar färdig text (entiteter, pilar, blanksteg). Markdown är redan tolkat via tokens. */
+/** Cleans finished text (entities, arrows, non-breaking spaces). Markdown has already been parsed into tokens. */
 function plain(s) {
   return String(s ?? '')
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
@@ -20,7 +20,7 @@ function plain(s) {
     .trim();
 }
 
-// Inline-tokens till ren text. Escape-tokens (\*) ger bokstavliga tecken.
+// Inline tokens to plain text. Escape tokens (\*) give literal characters.
 function rawInline(t) {
   switch (t.type) {
     case 'br': return ' ';
@@ -38,7 +38,7 @@ function inlineText(tok) {
 }
 
 /**
- * Bygger policy-PDF:en. `logoDataUrl` (PNG som data-URL) är valfri; utan den ritas ingen logga.
+ * Builds the policy PDF. `logoDataUrl` (PNG as data URL) is optional; without it no logo is drawn.
  */
 export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -69,7 +69,7 @@ export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
     const size = 24;
     const logo = 30;
     if (logoDataUrl) {
-      try { doc.addImage(logoDataUrl, 'PNG', M, y, logo, logo); } catch { /* ritas utan logga */ }
+      try { doc.addImage(logoDataUrl, 'PNG', M, y, logo, logo); } catch { /* drawn without logo */ }
     }
     const tx = logoDataUrl ? M + logo + 7 : M;
     doc.setFont('helvetica', 'bold');

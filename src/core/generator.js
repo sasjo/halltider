@@ -1,23 +1,23 @@
-// Schemagenerator enligt halltidspolicyn (avsnitt 3 i docs/halltidspolicy.md).
+// Schedule generator following the hall-time policy (section 3 in docs/halltidspolicy.md).
 //
-// Ordning:
-//  1. Låsta bokningar och låsta pass behålls orörda.
-//  2. Sunderbyskolan: förskoleklass–åk 2 får sina pass.
-//  3. Helplan i Sundis för lag med rätt till helplan, äldst först, 21–22 före 20–21.
-//  4. Grundtilldelning i rundor, äldst först inom varje runda. Därefter flyttas de yngsta
-//     lagen före 19 först ("i första hand efter 19").
-//  5. Öppen verksamhet på sin angivna tid om den är ledig.
-//  (2b) Extratider i Sunderbyskolan till lag som bekräftat (yngst först).
-//  6. Extratider i Sundis enligt policy.extraOrder, en tid i taget, runda för runda.
-//  7. Lokal sökning (src/core/blocks.js): olåsta pass flyttas och byts mellan lag för att hålla
-//     ihop lagen per kön (huvuddag) och ålder (träningsblock), utan att någon hård regel, något
-//     tidsfönster eller antalet pass påverkas.
+// Order:
+//  1. Locked bookings and locked sessions are kept untouched.
+//  2. Sunderbyskolan: preschool class to grade 2 get their sessions.
+//  3. Full court in Sundis for teams entitled to it, oldest first, 21–22 before 20–21.
+//  4. Base allocation in rounds, oldest first within each round. Afterwards the youngest
+//     teams are moved to before 19 first ("preferably after 19").
+//  5. Open activities at their given time if it is free.
+//  (2b) Extra time in Sunderbyskolan for teams that confirmed (youngest first).
+//  6. Extra time in Sundis according to policy.extraOrder, one slot at a time, round by round.
+//  7. Local search (src/core/blocks.js): unlocked sessions are moved and swapped between teams to keep
+//     teams together by gender (main day) and age (training blocks), without affecting any hard rule,
+//     any time window or the number of sessions.
 //
-// Där flera platser är giltiga väljs en med seedad slump, viktad mot platser som ger bättre
-// poäng (girigt med slump). Samma seed ger alltid samma resultat.
+// Where several slots are valid, one is picked with seeded randomness, weighted towards slots that give a better
+// score (greedy with randomness). The same seed always gives the same result.
 //
-// Poängen är lexikografisk: hårda regler/policy (saknade pass, oplacerad öppen verksamhet)
-// ≫ huvuddag per kön ≫ träningsblock ≫ övriga önskemål. Se blocks.js.
+// The score is lexicographic: hard rules/policy (missing sessions, unplaced open activities)
+// ≫ main day per gender ≫ training blocks ≫ other preferences. See blocks.js.
 
 import { DAYS, DAY_NAMES, parseTime, formatTime, startStep } from './model.js';
 import { mulberry32 } from './rng.js';
@@ -36,30 +36,30 @@ import { makeScorer, preferenceTotals, toItems, improveSchedule, mainDayInfo, is
 
 export { blockReport } from './blocks.js';
 
-// Vikter för lokalt val och för poäng.
+// Weights for local choice and for scoring.
 const W = {
-  noise: 2.5, // slump vid val av plats
-  pack: 3, // passet ansluter till hallens kant eller annat pass (undviker luckor)
-  block: 2, // träningsblock (samma kön, närliggande årskurs, i följd)
-  parallel: 0.8, // samma kön, närliggande årskurs, samtidigt på andra halvan
-  gender: 0.5, // flickor och pojkar samma dag
-  switch: 3, // flickor och pojkar direkt efter varandra på samma halva
-  mainDay: 25, // pass på det andra könets huvuddag
-  consecutive: 5, // dagar i rad
-  sunday: 3, // söndag kväll till lag som inte har två vardagspass
-  fallback: 2, // pass före 19 för lag som i första hand ska ha efter 19
+  noise: 2.5, // randomness when choosing a slot
+  pack: 3, // session adjoins the hall edge or another session (avoids gaps)
+  block: 2, // training block (same gender, adjacent grade, back to back)
+  parallel: 0.8, // same gender, adjacent grade, at the same time on the other half
+  gender: 0.5, // girls and boys on the same day
+  switch: 3, // girls and boys back to back on the same half
+  mainDay: 25, // session on the other gender's main day
+  consecutive: 5, // consecutive days
+  sunday: 3, // Sunday evening for teams that do not have two weekday sessions
+  fallback: 2, // session before 19 for teams that should preferably have after 19
 };
 
-// Poäng för hela schemat: nivåerna skiljs åt med stora vikter (nivå 3 och 4 i blocks.js).
+// Score for the whole schedule: the tiers are separated by large weights (tiers 3 and 4 in blocks.js).
 const SCORE = {
-  missing: 100000, // saknat policypass (nivå 1)
-  unplacedOpen: 10000, // öppen verksamhet som inte fick plats (nivå 1)
-  mainDay: 1000, // pass på fel huvuddag (nivå 2)
+  missing: 100000, // missing policy session (tier 1)
+  unplacedOpen: 10000, // open activity that did not fit (tier 1)
+  mainDay: 1000, // session on the wrong main day (tier 2)
 };
 
 const WEEKDAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri']);
-const EJECT_DEPTH = 2; // max antal pass som flyttas i en kedja
-const EJECT_BRANCH = 6; // max antal alternativ per steg i kedjan
+const EJECT_DEPTH = 2; // max number of sessions moved in a chain
+const EJECT_BRANCH = 6; // max number of alternatives per step in the chain
 const key = (hall, day) => `${hall}|${day}`;
 const isPolicy = (e) => e.teamId && (e.kind === 'policy' || e.kind === undefined);
 
@@ -73,7 +73,7 @@ function describeWindows(ws) {
     .join(' eller ');
 }
 
-/** Huvudhallen = den hall flest åldersgrupper använder (Sundis). */
+/** Main hall = the hall used by the most age groups (Sundis). */
 function mainHallId(policy) {
   const n = new Map();
   for (const g of policy.groups) n.set(g.hall, (n.get(g.hall) ?? 0) + 1);
@@ -91,9 +91,9 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   const maxPerDay = policy.maxSessionsPerDay ?? 1;
   const mdInfo = mainDayInfo(policy);
 
-  const entries = []; // interna pass: { id, hall, day, f, t, half, teamId, kind, locked, orig?, tiers?, mode? }
+  const entries = []; // internal sessions: { id, hall, day, f, t, half, teamId, kind, locked, orig?, tiers?, mode? }
   const occ = new Map(); // hall|day -> [{ f, t, halves, ref, movable }]
-  const teamDays = new Map(); // teamId -> Map(day -> antal)
+  const teamDays = new Map(); // teamId -> Map(day -> count)
   const unplaced = [];
   const usedIds = new Set(state.schedule.filter((e) => e.locked).map((e) => e.id));
   let idCounter = 0;
@@ -108,7 +108,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   const oldestFirst = (a, b) => b.ageRank - a.ageRank || tie.get(a.id) - tie.get(b.id);
   const youngestFirst = (a, b) => a.ageRank - b.ageRank || tie.get(a.id) - tie.get(b.id);
 
-  // ---------- beläggning ----------
+    // ---------- occupancy ----------
 
   function occupy(item) {
     const k = key(item.hall, item.day);
@@ -147,7 +147,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     unoccupy(e);
     bumpDay(e.teamId, e.day, -1);
   }
-  /** Flyttar/ändrar ett befintligt pass (nya fält i `patch`). */
+    /** Moves/changes an existing session (new fields in `patch`). */
   function updateEntry(e, patch) {
     unoccupy(e);
     bumpDay(e.teamId, e.day, -1);
@@ -157,7 +157,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     bumpDay(e.teamId, e.day, 1);
   }
 
-  // Öppen verksamhet som ännu inte placerats: lagen undviker dessa tider om de kan.
+    // Open activities not yet placed: teams avoid these times if they can.
   let reserved = [];
   const isReserved = (c) => {
     const hall = halls.get(c.hall);
@@ -167,7 +167,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     );
   };
 
-  // ---------- kandidater och val ----------
+    // ---------- candidates and choice ----------
 
   function teamDaySet(teamId, extraDay) {
     const s = new Set(teamDays.get(teamId)?.keys() ?? []);
@@ -178,7 +178,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     return longestRun(teamDaySet(tm.id, day)) > maxDaysInRow(policy, tm.required);
   }
 
-  /** Alla giltiga platser för laget i fönstren (hårda regler). Med allowBlockers även platser med ett flyttbart pass i vägen. */
+    /** All valid slots for the team in the windows (hard rules). With allowBlockers also slots with a movable session in the way. */
   function slotCandidates(tm, windows, mode, minutes, { hallId = tm.group.hall, allowBlockers = false } = {}) {
     const hall = halls.get(hallId);
     if (!hall) return [];
@@ -211,7 +211,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     return out;
   }
 
-  /** Lokal poäng för att lägga laget på platsen c (högre = bättre). */
+    /** Local score for putting the team in slot c (higher = better). */
   function localScore(tm, c) {
     const hall = halls.get(c.hall);
     const hv = halvesOf(hall, c.half);
@@ -280,7 +280,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     });
   }
 
-  /** Försöker hitta en plats i nivåerna (tiers) i ordning; öppen verksamhets tider undviks i första hand. */
+    /** Tries to find a slot in the tiers in order; open activities' times are avoided where possible. */
   function findSlot(tm, tiers, mode, minutes, opts = {}) {
     const strictPasses = opts.passes ?? (reserved.length ? [true, false] : [false]);
     for (const strict of strictPasses) {
@@ -295,9 +295,9 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   }
 
   /**
-   * Placerar ett policypass. Ordning: ledig plats utanför öppen verksamhets tider → flytta andra
-   * lags pass (kedja med högst EJECT_DEPTH steg) så att en sådan plats frigörs → samma två steg
-   * där öppen verksamhet önskat tid.
+     * Places a policy session. Order: free slot outside open activities' times → move other
+     * teams' sessions (chain of at most EJECT_DEPTH steps) so that such a slot is freed → the same two steps
+     * where an open activity wanted the time.
    */
   function placePolicy(tm, tiers, mode, extra = {}, { eject = true } = {}) {
     const e = {
@@ -312,8 +312,8 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   }
 
   /**
-   * Lägger passet e (som inte är inlagt) på en giltig plats inom e.tiers. Finns ingen ledig plats
-   * flyttas ett blockerande pass rekursivt. Vid misslyckande lämnas allt som det var.
+     * Puts session e (not yet placed) in a valid slot within e.tiers. If no free slot exists,
+     * a blocking session is moved recursively. On failure everything is left as it was.
    */
   function placeChain(e, depth, strict, visited) {
     const tm = meta.get(e.teamId);
@@ -354,7 +354,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     return false;
   }
 
-  /** Flyttar lagpass som ligger på öppen verksamhets önskade tider, om det går utan att något lag förlorar pass. */
+    /** Moves team sessions that sit on open activities' wanted times, if possible without any team losing sessions. */
   function freeReservedSlots() {
     const onReserved = entries.filter((e) => !e.locked && e.teamId && e.tiers && isReserved(e));
     for (const e of onReserved) {
@@ -378,7 +378,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     return [primary, ...(group.fallbackWindows ?? []).map((w) => [w])];
   }
 
-  // ---------- steg 1: låsta bokningar och låsta pass ----------
+    // ---------- step 1: locked bookings and locked sessions ----------
 
   for (const b of state.lockedBookings ?? []) {
     const hall = halls.get(b.hall);
@@ -416,7 +416,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
         .map((a) => ({ hall: a.hall, day: a.day, f: parseTime(a.from), t: parseTime(a.to), halves: halvesOf(halls.get(a.hall), a.half ?? 'full') }))
     : [];
 
-  // Lag som kan få tider.
+    // Teams that can get times.
   const active = [];
   for (const m of meta.values()) {
     if (!m.group) {
@@ -430,7 +430,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     active.push(m);
   }
 
-  /** Nästa policypass för laget. */
+    /** Next policy session for the team. */
   function placeNext(m) {
     const p = progress.get(m.id);
     const g = m.group;
@@ -472,12 +472,12 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     }
   }
 
-  // ---------- steg 2: Sunderbyskolan (grupper i andra hallar än huvudhallen) ----------
+    // ---------- step 2: Sunderbyskolan (groups in halls other than the main hall) ----------
 
   const secondary = active.filter((m) => m.group.hall !== mainHall);
   rounds(secondary);
 
-  // ---------- steg 3: helplan ----------
+    // ---------- step 3: full court ----------
 
   const main = active.filter((m) => m.group.hall === mainHall);
   for (const m of main.filter((x) => x.fullCourt && x.group.fullCourtWindows?.length).sort(oldestFirst)) {
@@ -491,12 +491,12 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     }
   }
 
-  // ---------- steg 4: grundtilldelning i rundor ----------
+    // ---------- step 4: base allocation in rounds ----------
 
   rounds(main);
   freeReservedSlots();
 
-  // De yngsta lagen flyttas före 19 först: byt ett äldre lags reservtid mot ett yngre lags ordinarie tid.
+    // The youngest teams are moved to before 19 first: swap an older team's fallback time for a younger team's regular time.
   youngestMovedFirst();
 
   function youngestMovedFirst() {
@@ -554,7 +554,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     }
   }
 
-  // ---------- steg 5: öppen verksamhet ----------
+    // ---------- step 5: open activities ----------
 
   reserved = [];
   for (const a of state.openActivities ?? []) {
@@ -574,7 +574,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     addEntry({ id: newId(`open-${seed}-`), hall: a.hall, day: a.day, f, t, half, teamId: null, kind: 'open', locked: false, label: a.label, activityId: a.id });
   }
 
-  // ---------- steg 2b: extratider i Sunderbyskolan ----------
+    // ---------- step 2b: extra time in Sunderbyskolan ----------
 
   const noExtras = (m) => m.team.declinesExtras === true || (m.team.declinedSessions ?? 0) > 0 || m.required === 0;
   const sbHall = secondary[0]?.group.hall ?? policy.groups.find((g) => g.hall !== mainHall)?.hall;
@@ -589,7 +589,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     }
   }
 
-  // ---------- steg 6: extratider i Sundis ----------
+    // ---------- step 6: extra time in Sundis ----------
 
   const extraTeams = main.filter((m) => !noExtras(m));
   const order = [];
@@ -675,11 +675,11 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     if (!any) break;
   }
 
-  // ---------- steg 7: lokal sökning för huvuddag och träningsblock ----------
+    // ---------- step 7: local search for main day and training blocks ----------
 
   if (improve) improveSchedule({ state, entries, rng, iterations });
 
-  // ---------- resultat ----------
+    // ---------- result ----------
 
   const hallOrder = new Map(state.halls.map((h, i) => [h.id, i]));
   const halfOrder = { A: 0, B: 1, full: 2 };
@@ -726,9 +726,9 @@ function toEntry(e) {
 // ---------------------------------------------------------------------------
 
 /**
- * Poäng för ett schema enligt avsnitt 3 (högre = bättre). Lexikografiskt i praktiken:
- * saknade policypass och oplacerad öppen verksamhet ≫ pass på fel huvuddag ≫ träningsblock
- * (blocks.js, nivå 3) ≫ övriga önskemål (söndag kväll, dagar i rad, efter 19, extratider).
+ * Score for a schedule according to section 3 (higher = better). Lexicographic in practice:
+ * missing policy sessions and unplaced open activities ≫ sessions on the wrong main day ≫ training blocks
+ * (blocks.js, tier 3) ≫ other preferences (Sunday evening, consecutive days, after 19, extra time).
  */
 export function scoreSchedule(state, schedule, unplaced = []) {
   const scorer = makeScorer(state);
@@ -746,8 +746,8 @@ export function scoreSchedule(state, schedule, unplaced = []) {
 }
 
 /**
- * Kör många seeds och returnerar de `count` bästa (olika) varianterna, bäst först.
- * Varje körning förbättras med lokal sökning, så färre seeds behövs än utan den.
+ * Runs many seeds and returns the `count` best (distinct) variants, best first.
+ * Each run is improved with local search, so fewer seeds are needed than without it.
  */
 export function generateVariants(state, { count = 5, baseSeed = 1, tries } = {}) {
   const n = tries ?? Math.max(count * 6, 60);

@@ -1,8 +1,8 @@
-// Egna dialoger i stället för webbläsarens confirm/prompt/alert.
-// De centreras i appen och fungerar även i inbäddade webbläsare som blockerar inbyggda dialoger.
+// Custom dialogs instead of the browser's confirm/prompt/alert.
+// They are centered in the app and also work in embedded browsers that block built-in dialogs.
 import { h } from './dom.js';
 
-/** Fråga ja/nej. Svarar true (OK) eller false (Avbryt/Escape/klick utanför). */
+/** Asks yes/no. Resolves true (OK) or false (Cancel/Escape/click outside). */
 export function confirmDialog(message, { title = '', okLabel = 'OK', cancelLabel = 'Avbryt', danger = false } = {}) {
   return openModal({
     title, message, okLabel, cancelLabel, danger,
@@ -10,7 +10,7 @@ export function confirmDialog(message, { title = '', okLabel = 'OK', cancelLabel
   }).then((r) => r === true);
 }
 
-/** Fråga efter text. Svarar med texten, eller null om användaren avbryter. */
+/** Asks for text. Resolves with the text, or null if the user cancels. */
 export function promptDialog(message, { title = '', defaultValue = '', placeholder = '', okLabel = 'OK', cancelLabel = 'Avbryt' } = {}) {
   const input = h('input', { type: 'text', value: defaultValue, placeholder, 'aria-label': message });
   return openModal({
@@ -20,9 +20,9 @@ export function promptDialog(message, { title = '', defaultValue = '', placehold
 }
 
 /**
- * Formulär med flera fält. Svarar med { key: värde } eller null vid Avbryt.
- * fields: [{ key, label, type: 'text'|'radio'|'select', required?, options?: [[värde, etikett]], placeholder?, hint? }]
- * validate(values) kan returnera ett felmeddelande; då stannar dialogen öppen.
+ * Form with several fields. Resolves with { key: value } or null on Cancel.
+ * fields: [{ key, label, type: 'text'|'radio'|'select', required?, options?: [[value, label]], placeholder?, hint? }]
+ * validate(values) may return an error message; the dialog then stays open.
  */
 export function formDialog({ title = '', message = '', fields, okLabel = 'OK', cancelLabel = 'Avbryt', validate } = {}) {
   const getters = [];

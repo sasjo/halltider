@@ -1,7 +1,7 @@
 import { h } from './dom.js';
 import { confirmDialog, formDialog } from './dialog.js';
 
-// Kön: värde i datan, kort etikett i tabellen, lång etikett i formuläret.
+// Gender: value in the data, short label in the table, long label in the form.
 const GENDERS = [['F', 'F', 'Flickor'], ['P', 'P', 'Pojkar'], ['X', 'Mix', 'Mix']];
 import { groupOf, compareTeams, teamIdFromName } from '../core/model.js';
 import { parseBirthYears, formatBirthYears, parseOptionalInt } from './fields.js';
@@ -67,7 +67,7 @@ function teamRow(ctx, team) {
     },
   });
 
-  const autoLabel = hasYears && auto ? 'Automatisk' : 'Välj grupp …'; // gruppen syns i mellanrubriken
+  const autoLabel = hasYears && auto ? 'Automatisk' : 'Välj grupp …'; // the group is shown in the subheading
   const groupCell = h('td', { class: 'group-cell' },
     h('select', {
       value: team.group ?? '',

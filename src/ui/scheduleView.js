@@ -52,7 +52,7 @@ export function renderSchedule(ctx) {
     run(() => apply(moveEntry(state, entry.id, target)));
   }
 
-  // ---- Generering ----
+    // ---- Generation ----
   const countInput = h('input', { type: 'number', min: 1, max: 100, value: ui.variantCount, class: 'num' });
   const generateBtn = h('button', { class: 'primary' }, 'Generera');
   const regenBtn = h('button', {}, 'Generera om (behåll låsta)');
@@ -115,7 +115,7 @@ export function renderSchedule(ctx) {
           }, ui.chosenVariant === i ? 'Vald' : 'Välj')));
       }))));
 
-  // ---- Markerat pass ----
+    // ---- Selected session ----
   const sel = ui.selectedId ? state.schedule.find((e) => e.id === ui.selectedId) : null;
   if (ui.selectedId && !sel) ui.selectedId = null;
   const selBar = sel ? h('div', { class: 'selbar' },
@@ -126,7 +126,7 @@ export function renderSchedule(ctx) {
     h('button', { onclick: () => select(null) }, 'Avmarkera'),
   ) : null;
 
-  // ---- Analys ----
+    // ---- Analysis ----
   const { violations, report, error } = ctx.analysis;
   const errors = violations.filter((v) => v.severity === 'error');
   const warnings = violations.filter((v) => v.severity !== 'error');
@@ -154,17 +154,17 @@ export function renderSchedule(ctx) {
           h('td', {}, r.message ?? ''));
       }))));
 
-  // ---- Raster ----
+    // ---- Grid ----
   const grids = state.halls.map((hall) => renderHallGrid(ctx, hall, byEntry, { onEntryClick, onCellClick }));
 
-  // ---- Byten ----
+    // ---- Swaps ----
   const swaps = h('div', { class: 'swaps' },
     h('h3', {}, 'Byten'),
     state.swaps.length === 0
       ? h('p', { class: 'muted' }, 'Inga byten gjorda.')
       : h('ul', {}, state.swaps.map((s) => h('li', {}, describeSwap(state, s)))));
 
-  // ---- Oanvänd halltid ----
+    // ---- Unused hall time ----
   const halfLabel = (x) => (x === 'full' ? 'hela hallen' : `halva ${x}`);
   const hallName = (id) => state.halls.find((x) => x.id === id)?.name ?? id;
   const unused = unusedTime(state, state.schedule);

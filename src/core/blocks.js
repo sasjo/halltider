@@ -1,19 +1,19 @@
-// Huvuddag per kön och träningsblock (avsnitt 3 "Önskemål" i docs/halltidspolicy.md).
+// Main day per gender and training blocks (section 3 "Önskemål" in docs/halltidspolicy.md).
 //
-// Önskemålen vägs lexikografiskt, i den här ordningen:
-//  1. Hårda regler och policy (krockar, hallens tider, tidsfönster, max pass/dag, helgregel,
-//     antal policypass, öppen verksamhet). Rörs aldrig av förbättringen nedan.
-//  2. Huvuddag per kön (policy.genderMainDays): pass på en huvuddag ska ligga på lagets köns
-//     huvuddag. Lag med kön 'X' är neutrala.
-//  3. Träningsblock: samma dag och hall ligger lag av samma kön i följd (efter varandra eller
-//     parallellt på A/B), helst närliggande årskurser. Väger tyngre ju äldre lagen är.
-//  4. Övriga önskemål: söndag kväll, inte dagar i rad, äldre lag efter 19, extratider.
+// Preferences are weighed lexicographically, in this order:
+//  1. Hard rules and policy (clashes, hall hours, time windows, max sessions/day, weekend rule,
+//     number of policy sessions, open activities). Never touched by the improvement below.
+//  2. Main day per gender (policy.genderMainDays): a session on a main day should be on the team's gender's
+//     main day. Teams with gender 'X' are neutral.
+//  3. Training blocks: on the same day and hall, teams of the same gender follow each other (back to back or
+//     in parallel on A/B), preferably adjacent grades. Weighs more the older the teams are.
+//  4. Other preferences: Sunday evening, no consecutive days, older teams after 19, extra time.
 //
-// Här finns:
-//  - blockReport(state, schedule): mätvärden (mainDayViolations, genderSwitches, perDay).
-//  - makeScorer(state): poäng per hall/dag (nivå 2 och 3) och per lag (nivå 4).
-//  - improveSchedule(...): lokal sökning som flyttar och byter olåsta pass så länge alla hårda
-//    regler håller och varje pass stannar i sitt tidsfönster (aldrig sämre nivå i fönsterordningen).
+// This file contains:
+//  - blockReport(state, schedule): metrics (mainDayViolations, genderSwitches, perDay).
+//  - makeScorer(state): score per hall/day (tiers 2 and 3) and per team (tier 4).
+//  - improveSchedule(...): local search that moves and swaps unlocked sessions as long as all hard
+//    rules hold and each session stays in its time window (never a worse tier in the window order).
 
 import { DAYS, parseTime, startStep } from './model.js';
 import {
@@ -26,32 +26,32 @@ import {
   maxDaysInRow,
 } from './validate.js';
 
-/** Vikter för nivå 3 (träningsblock) och nivå 4 (övriga önskemål). */
+/** Weights for tier 3 (training blocks) and tier 4 (other preferences). */
 export const SW = {
-  switch: 8, // brutet block: flick- och pojklag direkt efter varandra i samma halva (× ålder)
-  block: 4, // samma kön, närliggande årskurs, direkt efter varandra (× ålder × närhet)
-  gap: 0.5, // faktor när det är en lucka mellan passen
-  parallel: 2, // samma kön samtidigt på andra halvan (× ålder × närhet)
-  mixedParallel: 1, // flickor och pojkar samtidigt på var sin halva (× ålder)
-  genderDay: 1, // flickor och pojkar samma dag (× minsta vikten)
-  consecutive: 5, // dagar i rad (nivå 4)
-  sunday: 3, // söndag kväll till lag som inte har två vardagspass (nivå 4)
-  fallback: 2, // pass före 19 för lag som i första hand ska ha efter 19 (nivå 4)
-  extra: 0.5, // varje extratid/förlängning (nivå 4)
+  switch: 8, // broken block: girls' and boys' teams directly after each other on the same half (× age)
+  block: 4, // same gender, adjacent grade, directly after each other (× age × proximity)
+  gap: 0.5, // factor when there is a gap between the sessions
+  parallel: 2, // same gender at the same time on the other half (× age × proximity)
+  mixedParallel: 1, // girls and boys at the same time, one on each half (× age)
+  genderDay: 1, // girls and boys on the same day (× smallest weight)
+  consecutive: 5, // consecutive days (tier 4)
+  sunday: 3, // Sunday evening for teams that do not have two weekday sessions (tier 4)
+  fallback: 2, // session before 19 for teams that should preferably have after 19 (tier 4)
+  extra: 0.5, // each extra time/extension (tier 4)
 };
 
 const WEEKDAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri']);
 const EPS = 1e-9;
 const isPolicyKind = (k) => k === 'policy' || k === undefined;
 
-/** Dagar som är huvuddag för något kön, och huvuddagarna per kön. */
+/** Days that are a main day for some gender, and the main days per gender. */
 export function mainDayInfo(policy) {
   const per = policy?.genderMainDays ?? {};
   const all = new Set(Object.values(per).flat());
   return { all, per };
 }
 
-/** Ligger ett pass för könet på fel huvuddag? (Gäller bara dagar som är huvuddag för något kön.) */
+/** Is a session for the gender on the wrong main day? (Only applies to days that are a main day for some gender.) */
 export function isMainDayViolation(info, gender, day) {
   if (gender !== 'F' && gender !== 'P') return false;
   if (!info.all.has(day)) return false;
@@ -60,7 +60,7 @@ export function isMainDayViolation(info, gender, day) {
   return !mine.includes(day);
 }
 
-/** Närhet i årskurs: 1 för samma/intilliggande, avtagande med avståndet. */
+/** Proximity in grade: 1 for same/adjacent, decreasing with distance. */
 export function proximity(gd) {
   if (gd <= 1) return 1;
   if (gd === 2) return 0.6;
@@ -73,8 +73,8 @@ const sexed = (g) => g === 'F' || g === 'P';
 // ---------------------------------------------------------------------------
 
 /**
- * Poängfunktioner. Ett "pass" här är { teamId, hall, day, f, t, half, kind } med tider i minuter.
- * dayValue ger { mainDay, value } för en hall och dag (nivå 2 och 3), teamValue nivå 4 för ett lag.
+ * Scoring functions. A "session" here is { teamId, hall, day, f, t, half, kind } with times in minutes.
+ * dayValue gives { mainDay, value } for a hall and day (tiers 2 and 3), teamValue tier 4 for a team.
  */
 export function makeScorer(state) {
   const meta = teamMeta(state);
@@ -94,7 +94,7 @@ export function makeScorer(state) {
       if (isMainDayViolation(info, g, e.day)) mainDay++;
       items.push({ e, m, g });
     }
-    // flickor och pojkar samma dag
+        // girls and boys on the same day
     const wByTeam = new Map();
     for (const x of items) if (sexed(x.g)) wByTeam.set(x.m.id, x);
     let wF = 0;
@@ -105,7 +105,7 @@ export function makeScorer(state) {
     }
     value -= SW.genderDay * Math.min(wF, wP);
 
-    // angränsande pass i varje halva (helplan i båda)
+        // adjacent sessions in each half (full court in both)
     const two = hall?.halves === 2;
     const laneNames = two ? ['A', 'B'] : ['full'];
     for (const ln of laneNames) {
@@ -121,7 +121,7 @@ export function makeScorer(state) {
         else value += SW.block * proximity(Math.abs(a.m.blockGrade - b.m.blockGrade)) * w * (a.e.t === b.e.f ? 1 : SW.gap);
       }
     }
-    // samtidigt på var sin halva
+        // at the same time on separate halves
     if (two) {
       const A = items.filter((x) => sexed(x.g) && x.e.half === 'A');
       const B = items.filter((x) => sexed(x.g) && x.e.half === 'B');
@@ -159,12 +159,12 @@ export function makeScorer(state) {
   return { meta, halls, policy, info, dayValue, teamValue };
 }
 
-/** Schemapass (med "HH:MM") → poängpass (minuter). */
+/** Schedule sessions (with "HH:MM") → scoring sessions (minutes). */
 export function toItems(schedule) {
   return schedule.map((e) => ({ ...e, f: parseTime(e.from), t: parseTime(e.to) }));
 }
 
-/** Summa av nivå 2 (mainDay), nivå 3 (block) och nivå 4 (team) för ett helt schema. */
+/** Sum of tier 2 (mainDay), tier 3 (block) and tier 4 (team) for a whole schedule. */
 export function preferenceTotals(scorer, items) {
   const byDay = new Map();
   const byTeam = new Map();
@@ -190,7 +190,7 @@ export function preferenceTotals(scorer, items) {
 
 // ---------------------------------------------------------------------------
 
-/** Lagpass per hall|dag|halva, sorterade på tid. Helplan läggs i båda halvorna. */
+/** Team sessions per hall|day|half, sorted by time. Full court goes in both halves. */
 function lanes(halls, items) {
   const out = new Map();
   for (const x of items) {
@@ -206,12 +206,12 @@ function lanes(halls, items) {
 }
 
 /**
- * Mätvärden för huvuddag och träningsblock.
- * - mainDayViolations: lagpass (policy och extra) på fel huvuddag. policyMainDayViolations: bara policypass.
- * - mainDayViolationsByGroup: { [gruppId]: antal }.
- * - genderSwitches: antal brutna block: flick- och pojklag direkt efter varandra samma dag/hall/halva
- *   (helplan räknas som båda halvorna, lag med kön X hoppas över).
- * - perDay[hall][dag]: { mainDayViolations, genderSwitches, lanes: { A|B|full: ['16:00–17:00 F14', ...] } }.
+ * Metrics for main day and training blocks.
+ * - mainDayViolations: team sessions (policy and extra) on the wrong main day. policyMainDayViolations: policy sessions only.
+ * - mainDayViolationsByGroup: { [groupId]: count }.
+ * - genderSwitches: number of broken blocks: girls' and boys' teams directly after each other on the same day/hall/half
+ *   (full court counts as both halves, teams with gender X are skipped).
+ * - perDay[hall][day]: { mainDayViolations, genderSwitches, lanes: { A|B|full: ['16:00–17:00 F14', ...] } }.
  */
 export function blockReport(state, schedule = state.schedule) {
   const meta = teamMeta(state);
@@ -272,18 +272,18 @@ export function blockReport(state, schedule = state.schedule) {
 // ---------------------------------------------------------------------------
 
 /**
- * Lokal sökning (hill climbing med platåsteg, seedad slump) över generatorns interna pass
- * { hall, day, f, t, half, teamId, kind, locked, tiers? }. Ändrar passen på plats.
+ * Local search (hill climbing with plateau moves, seeded randomness) over the generator's internal sessions
+ * { hall, day, f, t, half, teamId, kind, locked, tiers? }. Changes the sessions in place.
  *
- * Drag: flytta ett pass till en ledig plats, eller byt plats på två pass (samma hall, längd och
- * plantyp) mellan två lag. Ett drag godtas bara om
- *  - inga krockar uppstår, passet ligger inom hallens tider och på hallens tidsraster,
- *  - max pass per dag och helgregeln håller,
- *  - passet stannar i ett tidsfönster som är minst lika bra som det nuvarande (tiers-ordningen:
- *    t.ex. efter 19 före fredag 16–19, helplan 21–22 före 20–21, mellanstadiets mån/tis-pass
- *    stannar mån/tis och fredagspasset på fredag),
- *  - inget lag får fler dagar i rad över gränsen,
- * och om det inte försämrar (huvuddag, block, övrigt) lexikografiskt.
+ * Moves: move a session to a free slot, or swap places of two sessions (same hall, length and
+ * court type) between two teams. A move is accepted only if
+ *  - no clashes arise, the session lies within the hall's hours and on the hall's time grid,
+ *  - max sessions per day and the weekend rule hold,
+ *  - the session stays in a time window at least as good as the current one (tiers order:
+ *    e.g. after 19 before Friday 16–19, full court 21–22 before 20–21, middle school's Mon/Tue sessions
+ *    stay Mon/Tue and the Friday session on Friday),
+ *  - no team gets more consecutive days over the limit,
+ * and if it does not worsen (main day, block, other) lexicographically.
  */
 export function improveSchedule({ state, entries, rng, iterations }) {
   const sc = makeScorer(state);
@@ -291,7 +291,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
   const maxPerDay = policy.maxSessionsPerDay ?? 1;
   const K = (h, d) => `${h}|${d}`;
 
-  // beläggning
+    // occupancy
   const byDay = new Map();
   const listOf = (k) => {
     if (!byDay.has(k)) byDay.set(k, []);
@@ -325,7 +325,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     return true;
   }
 
-  /** Fönsternivå för passet e på en plats (lägre = bättre, Infinity = inte tillåtet). */
+    /** Window tier for session e at a slot (lower = better, Infinity = not allowed). */
   function classOf(e, m, day, f, t, half) {
     const g = m.group;
     const len = t - f;
@@ -352,7 +352,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     return true;
   };
 
-  // flyttbara pass och deras möjliga platser (statiskt: fönster, hallens tider, raster, helgregel)
+    // movable sessions and their possible slots (static: window, hall hours, grid, weekend rule)
   const movable = [];
   for (const e of entries) {
     if (e.locked || !e.teamId || !e.tiers || !(e.kind === 'policy' || e.kind === 'extra')) continue;
@@ -392,7 +392,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
   const overBefore = new Map();
   for (const m of meta.values()) overBefore.set(m.id, overOf(m));
 
-  // cache av poäng
+    // score cache
   const dayCache = new Map();
   const teamCache = new Map();
   const dayVal = (k) => {
@@ -415,7 +415,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     for (const id of teamIds) team += teamVal(id);
     return { mainDay, block, team };
   }
-  /** Är b minst lika bra som a (lexikografiskt)? */
+    /** Is b at least as good as a (lexicographically)? */
   function notWorse(a, b) {
     if (b.mainDay !== a.mainDay) return b.mainDay < a.mainDay;
     if (Math.abs(b.block - a.block) > EPS) return b.block > a.block;
@@ -439,7 +439,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
   const posOf = (e) => ({ day: e.day, f: e.f, t: e.t, half: e.half, cls: e.cls });
   const same = (e, p) => e.day === p.day && e.f === p.f && e.t === p.t && e.half === p.half;
 
-  /** Är alla hårda regler uppfyllda för de flyttade passen och deras lag? */
+    /** Are all hard rules satisfied for the moved sessions and their teams? */
   function legal(moved) {
     const teams = new Set();
     for (const e of moved) {
@@ -457,13 +457,13 @@ export function improveSchedule({ state, entries, rng, iterations }) {
   }
 
   /**
-   * Gör ett drag (lista av [pass, ny plats]). Behålls om alla hårda regler håller och resultatet
-   * inte blir sämre (huvuddag, block, övrigt); annars ångras det.
+     * Makes a move (list of [session, new slot]). Kept if all hard rules hold and the result
+     * does not get worse (main day, block, other); otherwise it is undone.
    */
   function attempt(moves) {
     for (const [e, p] of moves) {
       if (p.cls === undefined) p.cls = classOf(e, rec.get(e).m, p.day, p.f, p.t, p.half);
-      if (p.cls > e.cls) return false; // aldrig sämre tidsfönster än nu
+      if (p.cls > e.cls) return false; // never a worse time window than now
     }
     const dayKeys = new Set();
     const teamIds = new Set();
@@ -492,7 +492,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
   const pick = (list) => list[Math.floor(rng() * list.length)];
   const posAt = (e) => ({ day: e.day, f: e.f, t: e.t, half: e.half });
 
-  /** Flytta till en annan plats; ligger ett flyttbart pass i vägen flyttas det vidare (kedja). */
+    /** Move to another slot; if a movable session is in the way it is moved on (chain). */
   function tryMove(a) {
     const p = pick(a.positions);
     if (!p || same(a.e, p)) return;
@@ -505,13 +505,13 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     }
     if (blockers.length !== 1 || !rec.has(blockers[0])) return;
     const b = rec.get(blockers[0]);
-    // det blockerande passet tar den lediga platsen, eller en slumpad egen plats
+        // the blocking session takes the free slot, or a random slot of its own
     const q = rng() < 0.5 && b.len === a.len && b.mode === a.mode ? posAt(a.e) : pick(b.positions);
     if (!q) return;
     attempt([[a.e, { ...p, cls: undefined }], [b.e, { ...q, cls: undefined }]]);
   }
 
-  /** Byt plats med ett annat lags pass (samma längd och plantyp), eller rotera tre pass. */
+    /** Swap places with another team's session (same length and plan type), or rotate three sessions. */
   function trySwap(a) {
     const list = partners.get(a);
     if (!list.length) return;

@@ -1,4 +1,4 @@
-// Lagfärger som delas av schemavyn och PDF-exporten.
+// Team colors shared by the schedule view and the PDF export.
 const PALETTE = [
   '#e57373', '#64b5f6', '#81c784', '#ffb74d', '#ba68c8', '#4dd0e1', '#f06292', '#aed581',
   '#7986cb', '#ffd54f', '#4db6ac', '#a1887f', '#ff8a65', '#90a4ae', '#dce775', '#9575cd',

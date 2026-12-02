@@ -7,8 +7,8 @@ const click = (sel) => dialog().querySelector(sel).click();
 
 beforeEach(() => { document.body.innerHTML = ''; });
 
-describe('egna dialoger i stället för webbläsarens', () => {
-  it('confirmDialog visar meddelandet och svarar true på OK', async () => {
+describe('custom dialogs instead of the browser ones', () => {
+  it('confirmDialog shows the message and resolves true on OK', async () => {
     const p = confirmDialog('Återställa grunddata?', { okLabel: 'Återställ' });
     expect(dialog().textContent).toContain('Återställa grunddata?');
     expect(dialog().querySelector('[data-ok]').textContent).toBe('Återställ');
@@ -17,7 +17,7 @@ describe('egna dialoger i stället för webbläsarens', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('confirmDialog svarar false på Avbryt och Escape', async () => {
+  it('confirmDialog resolves false on Cancel and Escape', async () => {
     const p1 = confirmDialog('Ta bort?');
     click('[data-cancel]');
     await expect(p1).resolves.toBe(false);
@@ -28,7 +28,7 @@ describe('egna dialoger i stället för webbläsarens', () => {
     expect(dialog()).toBeNull();
   });
 
-  it('promptDialog ger inmatad text, eller null vid Avbryt', async () => {
+  it('promptDialog returns the entered text, or null on Cancel', async () => {
     const p1 = promptDialog('Lagets namn?', { defaultValue: 'F' });
     const input = dialog().querySelector('input');
     expect(input.value).toBe('F');
@@ -41,7 +41,7 @@ describe('egna dialoger i stället för webbläsarens', () => {
     await expect(p2).resolves.toBeNull();
   });
 
-  it('Enter i textfältet bekräftar', async () => {
+  it('Enter in the text field confirms', async () => {
     const p = promptDialog('Anteckning');
     const input = dialog().querySelector('input');
     input.value = 'Överens';
@@ -57,7 +57,7 @@ describe('formDialog', () => {
     { key: 'years', label: 'Födelseår', type: 'text' },
   ];
 
-  it('ger ifyllda värden', async () => {
+  it('returns the filled-in values', async () => {
     const { formDialog } = await import('../src/ui/dialog.js');
     const p = formDialog({ title: 'Lägg till lag', fields });
     dialog().querySelector('input[name="name"]').value = 'F21';
@@ -67,7 +67,7 @@ describe('formDialog', () => {
     await expect(p).resolves.toEqual({ name: 'F21', gender: 'F', years: '2021' });
   });
 
-  it('obligatoriskt val saknas: dialogen stannar öppen och visar fel', async () => {
+  it('required choice missing: the dialog stays open and shows an error', async () => {
     const { formDialog } = await import('../src/ui/dialog.js');
     const p = formDialog({ title: 'Lägg till lag', fields });
     dialog().querySelector('input[name="name"]').value = 'F21';
@@ -78,7 +78,7 @@ describe('formDialog', () => {
     await expect(p).resolves.toBeNull();
   });
 
-  it('egen validering stoppar OK', async () => {
+  it('custom validation blocks OK', async () => {
     const { formDialog } = await import('../src/ui/dialog.js');
     const p = formDialog({ title: 'x', fields: [fields[0]], validate: (v) => (v.name === 'dubblett' ? 'Namnet finns redan' : null) });
     dialog().querySelector('input[name="name"]').value = 'dubblett';

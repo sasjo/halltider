@@ -1,4 +1,4 @@
-// Läsning och skrivning av tillstånd (localStorage och importerad JSON). Ingen DOM.
+// Reading and writing state (localStorage and imported JSON). No DOM.
 import baseData from '../../data/sasong-2026-2027.json';
 import { normalizeState, serializeState } from '../core/model.js';
 
@@ -8,7 +8,7 @@ export function baseState() {
   return normalizeState(structuredClone(baseData));
 }
 
-/** Läser sparat tillstånd; vid saknat eller trasigt innehåll (eller otillgänglig storage) används grunddata. */
+/** Reads saved state; if it is missing or broken (or storage is unavailable) the seed data is used. */
 export function loadState(storage, base = baseState) {
   try {
     const raw = storage ? storage.getItem(STORAGE_KEY) : null;
@@ -29,7 +29,7 @@ export function saveState(storage, state) {
   }
 }
 
-/** Tolkar text från en importerad fil. Kastar Error med begripligt svenskt meddelande. */
+/** Parses text from an imported file. Throws Error with an understandable Swedish message. */
 export function parseImport(text) {
   let raw;
   try {

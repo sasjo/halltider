@@ -1,4 +1,4 @@
-// PDF-export av schemat: ett veckoraster per hall, policytabell och lista över byten.
+// PDF export of the schedule: a weekly grid per hall, a policy table and a list of swaps.
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { DAYS, DAY_NAMES, parseTime, formatTime, compareTeams } from '../core/model.js';
@@ -28,7 +28,7 @@ function dateText(state) {
 
 function pageHeader(doc, title, state, logo) {
   if (logo) {
-    try { doc.addImage(logo, 'PNG', doc.internal.pageSize.getWidth() - MARGIN - 14, 5, 14, 14); } catch { /* utan logga */ }
+    try { doc.addImage(logo, 'PNG', doc.internal.pageSize.getWidth() - MARGIN - 14, 5, 14, 14); } catch { /* without logo */ }
   }
   doc.setTextColor(0, 0, 0);
   doc.setFont('helvetica', 'bold');
@@ -54,7 +54,7 @@ function drawHall(doc, state, hall, logo) {
   const opens = (state.openActivities ?? []).filter(inHall);
   const entries = (state.schedule ?? []).filter(inHall);
 
-  // Alla veckans dagar visas; dagar utan tillgänglighet blir grå.
+    // All days of the week are shown; days without availability turn grey.
   const days = [...DAYS];
   if (avail.length === 0 && locked.length + opens.length + entries.length === 0) {
     doc.setFontSize(11);
@@ -74,7 +74,7 @@ function drawHall(doc, state, hall, logo) {
   const yOf = (min) => gridTop + ((min - start) / slot) * rowH;
   const dayX = (d) => left + days.indexOf(d) * dayW;
 
-  // Dagrubriker
+    // Day headings
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9);
   days.forEach((d) => {
@@ -84,7 +84,7 @@ function drawHall(doc, state, hall, logo) {
     doc.text(DAY_NAMES[d], dayX(d) + dayW / 2, top + 4.2, { align: 'center' });
   });
 
-  // Bakgrund: ej tillgänglig tid grå, tillgänglig vit
+    // Background: unavailable time grey, available white
   for (const d of days) {
     for (let r = 0; r < rows; r++) {
       const s = start + r * slot;
@@ -132,7 +132,7 @@ function drawHall(doc, state, hall, logo) {
     }
   }
 
-  // Rutnät och tidsetiketter
+    // Grid and time labels
   doc.setLineWidth(0.1);
   for (let r = 0; r <= rows; r++) {
     const min = start + r * slot;
@@ -161,7 +161,7 @@ function drawHall(doc, state, hall, logo) {
   doc.line(left + days.length * dayW, top, left + days.length * dayW, gridTop + rows * rowH);
   doc.line(left, gridTop + rows * rowH, left + days.length * dayW, gridTop + rows * rowH);
 
-  // Förklaring
+    // Legend
   doc.setFontSize(7);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(60, 60, 60);

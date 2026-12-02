@@ -17,40 +17,40 @@ import {
 
 const team = (o) => ({ id: 'X', name: 'X', gender: 'F', birthYears: [], ...o });
 
-describe('tid', () => {
-  test('parseTime och formatTime är varandras invers', () => {
+describe('time', () => {
+  test('parseTime and formatTime are each other inverse', () => {
     expect(parseTime('16:30')).toBe(990);
     expect(parseTime('09:00')).toBe(540);
     expect(formatTime(990)).toBe('16:30');
     expect(formatTime(540)).toBe('09:00');
   });
 
-  test('parseTime avvisar ogiltig tid', () => {
+  test('parseTime rejects invalid time', () => {
     expect(() => parseTime('25:00')).toThrow();
     expect(() => parseTime('16.30')).toThrow();
   });
 
-  test('DAYS börjar på måndag', () => {
+  test('DAYS starts on Monday', () => {
     expect(DAYS).toEqual(['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']);
   });
 });
 
-describe('årskurs och åldersgrupp', () => {
-  test('årskurs räknas från säsongens startår', () => {
+describe('grade and age group', () => {
+  test('grade is counted from the season start year', () => {
     expect(gradeOf(team({ birthYears: [2017] }), 2026)).toBe(3);
     expect(gradeOf(team({ birthYears: [2020] }), 2026)).toBe(0);
   });
 
-  test('sammanslaget lag räknas till äldsta årskullen', () => {
+  test('merged team counts as the oldest birth cohort', () => {
     expect(gradeOf(team({ birthYears: [2016, 2015] }), 2026)).toBe(5);
     expect(gradeOf(team({ birthYears: [2011, 2012] }), 2026)).toBe(9);
   });
 
-  test('lag utan födelseår har ingen årskurs', () => {
+  test('team without birth year has no grade', () => {
     expect(gradeOf(team({ birthYears: [] }), 2026)).toBeNull();
   });
 
-  test('groupOf väljer grupp efter årskurs', () => {
+  test('groupOf picks group by grade', () => {
     expect(groupOf(team({ birthYears: [2018] }), policy, 2026).id).toBe('fsk-ak2');
     expect(groupOf(team({ birthYears: [2017] }), policy, 2026).id).toBe('ak3');
     expect(groupOf(team({ birthYears: [2015, 2016] }), policy, 2026).id).toBe('ak4-6');
@@ -59,60 +59,60 @@ describe('årskurs och åldersgrupp', () => {
     expect(groupOf(team({ birthYears: [2009, 2010] }), policy, 2026).id).toBe('senior');
   });
 
-  test('laget flyttas upp en grupp nästa säsong', () => {
+  test('team moves up a group next season', () => {
     const t = team({ birthYears: [2014] });
     expect(groupOf(t, policy, 2026).id).toBe('ak4-6');
     expect(groupOf(t, policy, 2027).id).toBe('ak7');
   });
 
-  test('uttrycklig grupp går före årskurs', () => {
+  test('explicit group takes precedence over grade', () => {
     expect(groupOf(team({ group: 'senior' }), policy, 2026).id).toBe('senior');
   });
 
-  test('lag utan årskurs och utan grupp ger fel', () => {
+  test('team without grade and without group throws', () => {
     expect(() => groupOf(team({}), policy, 2026)).toThrow(/X/);
   });
 });
 
-describe('antal träningar', () => {
+describe('number of trainings', () => {
   const ak9 = policy.groups.find((g) => g.id === 'ak9');
   const senior = policy.groups.find((g) => g.id === 'senior');
 
-  test('standard från policyn', () => {
+  test('default from the policy', () => {
     expect(requiredSessions(team({}), ak9)).toBe(3);
     expect(requiredSessions(team({}), senior)).toBe(2);
   });
 
-  test('styrelsens beslut per lag går före standard', () => {
+  test('the board decision per team takes precedence over the default', () => {
     expect(requiredSessions(team({ sessions: 3 }), senior)).toBe(3);
   });
 
-  test('avstådda tider dras av', () => {
+  test('waived sessions are deducted', () => {
     expect(requiredSessions(team({ declinedSessions: 1 }), senior)).toBe(1);
     expect(requiredSessions(team({ declinedSessions: 5 }), senior)).toBe(0);
   });
 });
 
-describe('helplan', () => {
+describe('full court', () => {
   const ak9 = policy.groups.find((g) => g.id === 'ak9');
   const ak7 = policy.groups.find((g) => g.id === 'ak7');
 
-  test('kräver minst 12 spelare', () => {
+  test('requires at least 12 players', () => {
     expect(fullCourtEligible(team({ squadSize: 12 }), ak9, policy)).toBe(true);
     expect(fullCourtEligible(team({ squadSize: 11 }), ak9, policy)).toBe(false);
   });
 
-  test('okänd truppstorlek ger inte helplan', () => {
+  test('unknown squad size gives no full court', () => {
     expect(fullCourtEligible(team({}), ak9, policy)).toBe(false);
   });
 
-  test('grupp utan helplan i grunden', () => {
+  test('group without full court by default', () => {
     expect(fullCourtEligible(team({ squadSize: 20 }), ak7, policy)).toBe(false);
   });
 });
 
-describe('tillstånd (JSON-fil)', () => {
-  test('tomt tillstånd har policy och hallar', () => {
+describe('state (JSON file)', () => {
+  test('empty state has policy and halls', () => {
     const s = createEmptyState(policy);
     expect(s.version).toBe(STATE_VERSION);
     expect(s.policy).toEqual(policy);
@@ -121,12 +121,12 @@ describe('tillstånd (JSON-fil)', () => {
     expect(s.swaps).toEqual([]);
   });
 
-  test('serialisera och läsa in igen ger samma tillstånd', () => {
+  test('serializing and reading back gives the same state', () => {
     const s = normalizeState(seed);
     expect(normalizeState(JSON.parse(serializeState(s)))).toEqual(s);
   });
 
-  test('saknade listor fylls i', () => {
+  test('missing lists are filled in', () => {
     const s = normalizeState({ version: 1, season: '2027/2028', seasonStartYear: 2027, policy, halls: [], teams: [] });
     expect(s.schedule).toEqual([]);
     expect(s.lockedBookings).toEqual([]);
@@ -134,17 +134,17 @@ describe('tillstånd (JSON-fil)', () => {
     expect(s.swaps).toEqual([]);
   });
 
-  test('fel version avvisas', () => {
+  test('wrong version is rejected', () => {
     expect(() => normalizeState({ version: 99 })).toThrow(/version/i);
   });
 
-  test('lag med samma id avvisas', () => {
+  test('teams with the same id are rejected', () => {
     expect(() =>
       normalizeState({ ...seed, teams: [team({ id: 'A' }), team({ id: 'A' })] }),
     ).toThrow(/A/);
   });
 
-  test('okänd hall i bokning avvisas', () => {
+  test('unknown hall in booking is rejected', () => {
     expect(() =>
       normalizeState({
         ...seed,
@@ -154,19 +154,19 @@ describe('tillstånd (JSON-fil)', () => {
   });
 });
 
-describe('grunddata 2026/27', () => {
+describe('seed data 2026/27', () => {
   const s = normalizeState(seed);
 
-  test('alla lag får en åldersgrupp', () => {
+  test('all teams get an age group', () => {
     for (const t of s.teams) expect(() => groupOf(t, s.policy, s.seasonStartYear)).not.toThrow();
   });
 
-  test('sex lag i Sunderbyskolan', () => {
+  test('six teams in Sunderbyskolan', () => {
     const n = s.teams.filter((t) => groupOf(t, s.policy, s.seasonStartYear).hall === 'sunderbyskolan');
     expect(n.map((t) => t.id).sort()).toEqual(['F18', 'F19', 'F20', 'P18', 'P19', 'P20']);
   });
 
-  test('Sundis har 2 halvplaner och Sunderbyskolan 1', () => {
+  test('Sundis has 2 half courts and Sunderbyskolan 1', () => {
     expect(s.halls.find((h) => h.id === 'sundis').halves).toBe(2);
     expect(s.halls.find((h) => h.id === 'sunderbyskolan').halves).toBe(1);
   });

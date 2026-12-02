@@ -1,5 +1,5 @@
-// Manuella ändringar i schemat. Alla funktioner är rena: de muterar inte
-// indata utan returnerar ett nytt state-objekt.
+// Manual changes to the schedule. All functions are pure: they do not mutate
+// their input but return a new state object.
 
 import { parseTime, formatTime, DAY_NAMES } from './model.js';
 
@@ -26,7 +26,7 @@ function nextId(existing, prefix) {
   return `${prefix}${n}`;
 }
 
-/** Flyttar ett pass till ny hall/dag/starttid/halva. Längden behålls. Passet låses. */
+/** Moves a session to a new hall/day/start time/half. The length is kept. The session becomes locked. */
 export function moveEntry(state, entryId, { hall, day, from, half } = {}) {
   const s = copy(state);
   const e = findEntry(s, entryId);
@@ -52,8 +52,8 @@ function describe(state, e) {
 }
 
 /**
- * Byter hall, dag, tid och halva mellan två pass. Båda låses och bytet loggas i state.swaps.
- * `now` (Date eller ISO-sträng) kan anges för testbarhet.
+ * Swaps hall, day, time and half between two sessions. Both become locked and the swap is logged in state.swaps.
+ * `now` (Date or ISO string) can be passed for testability.
  */
 export function swapEntries(state, entryIdA, entryIdB, note = '', now = new Date()) {
   const s = copy(state);
@@ -89,7 +89,7 @@ export function removeEntry(state, entryId) {
   return s;
 }
 
-/** Lägger till ett pass. Standard: manuellt och låst, kind 'policy' för lag och 'open' annars. */
+/** Adds a session. Default: manual and locked, kind 'policy' for a team and 'open' otherwise. */
 export function addEntry(state, entry) {
   const s = copy(state);
   const e = {

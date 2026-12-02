@@ -1,4 +1,4 @@
-// Kontrollerar att policy.json (som styr appen) och policytexten säger samma sak.
+// Checks that policy.json (which drives the app) and the policy text say the same thing.
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import policy from '../policy/policy.json';
@@ -7,7 +7,7 @@ const md = readFileSync(new URL('../docs/halltidspolicy.md', import.meta.url), '
 const row = (name) => md.split('\n').find((l) => l.startsWith(`| ${name} |`));
 const g = (id) => policy.groups.find((x) => x.id === id);
 
-test('truppgräns för helplan', () => {
+test('squad limit for full court', () => {
   expect(md).toContain(`minst ${policy.fullCourtMinSquad} spelare`);
 });
 
@@ -18,23 +18,23 @@ test.each([
   ['Åk 7', 'ak7'],
   ['Åk 8', 'ak8'],
   ['Åk 9', 'ak9'],
-])('%s: antal träningar och längd', (name, id) => {
+])('%s: number of trainings and length', (name, id) => {
   expect(row(name)).toContain(`${g(id).sessions} × ${g(id).minutes} min`);
 });
 
-test('gymnasie/senior: 2 eller 3', () => {
+test('upper secondary/senior: 2 or 3', () => {
   expect(row('Gymnasie/senior')).toContain(`${g('senior').sessionsOptions.join(' eller ')} × 60 min`);
 });
 
-test('helgregeln', () => {
+test('the weekend rule', () => {
   expect(md).toContain(`på helger före kl. ${policy.weekendRule.noTrainingBefore.slice(0, 2)}`);
 });
 
-test('huvuddag per kön', () => {
+test('main day per gender', () => {
   expect(policy.genderMainDays).toEqual({ F: ['mon'], P: ['tue'] });
   expect(md).toContain('Flickor har **måndag** och pojkar **tisdag** som huvuddag');
 });
 
-test('policytider går före önskemålen', () => {
+test('policy sessions take precedence over preferences', () => {
   expect(md).toContain('policytiderna går alltid först');
 });

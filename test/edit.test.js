@@ -24,27 +24,27 @@ function mkState() {
 const find = (s, id) => s.schedule.find((e) => e.id === id);
 
 describe('moveEntry', () => {
-  test('flyttar passet, behåller längden och låser det', () => {
+  test('moves the session, keeps the length and locks it', () => {
     const s = mkState();
     const before = structuredClone(s);
     const t = moveEntry(s, 'e1', { hall: 'sundis', day: 'thu', from: '20:00', half: 'B' });
     expect(find(t, 'e1')).toMatchObject({ day: 'thu', from: '20:00', to: '21:30', half: 'B', locked: true, manual: true, teamId: 'A' });
-    expect(s).toEqual(before); // ren funktion
+    expect(s).toEqual(before); // pure function
     expect(t).not.toBe(s);
   });
 
-  test('flytt till hall utan halvor ger half full', () => {
+  test('moving to a hall without halves gives half full', () => {
     const t = moveEntry(mkState(), 'e2', { hall: 'sunderbyskolan', day: 'mon', from: '16:00', half: 'A' });
     expect(find(t, 'e2')).toMatchObject({ hall: 'sunderbyskolan', half: 'full', from: '16:00', to: '17:00' });
   });
 
-  test('okänt pass ger fel', () => {
+  test('unknown session throws', () => {
     expect(() => moveEntry(mkState(), 'nope', { day: 'mon' })).toThrow(/nope/);
   });
 });
 
 describe('swapEntries', () => {
-  test('byter hall/dag/tid/halva, låser båda och loggar bytet', () => {
+  test('swaps hall/day/time/half, locks both and logs the swap', () => {
     const s = mkState();
     const before = structuredClone(s);
     const now = new Date('2026-12-02T10:00:00Z');
@@ -57,14 +57,14 @@ describe('swapEntries', () => {
     expect(s).toEqual(before);
   });
 
-  test('flera byten får unika id', () => {
+  test('several swaps get unique ids', () => {
     let t = swapEntries(mkState(), 'e1', 'e2', '', new Date(0));
     t = swapEntries(t, 'e1', 'e2', 'tillbaka', new Date(1000));
     expect(new Set(t.swaps.map((x) => x.id)).size).toBe(2);
     expect(find(t, 'e1').day).toBe('mon');
   });
 
-  test('utan now används aktuell tid', () => {
+  test('without now the current time is used', () => {
     const t = swapEntries(mkState(), 'e1', 'e2');
     expect(Number.isNaN(Date.parse(t.swaps[0].at))).toBe(false);
     expect(t.swaps[0].note).toBe('');
@@ -72,14 +72,14 @@ describe('swapEntries', () => {
 });
 
 describe('removeEntry, addEntry, toggleLock', () => {
-  test('removeEntry tar bort passet', () => {
+  test('removeEntry removes the session', () => {
     const s = mkState();
     const t = removeEntry(s, 'e1');
     expect(t.schedule.map((e) => e.id)).toEqual(['e2']);
     expect(s.schedule).toHaveLength(2);
   });
 
-  test('addEntry lägger till ett manuellt, låst pass med unikt id', () => {
+  test('addEntry adds a manual, locked session with a unique id', () => {
     const s = mkState();
     const t = addEntry(s, { hall: 'sundis', day: 'mon', from: '16:00', to: '17:00', half: 'A', teamId: 'B' });
     const added = t.schedule[2];
@@ -90,12 +90,12 @@ describe('removeEntry, addEntry, toggleLock', () => {
     expect(new Set(t2.schedule.map((e) => e.id)).size).toBe(4);
   });
 
-  test('addEntry behåller angivet id och fält', () => {
+  test('addEntry keeps the given id and fields', () => {
     const t = addEntry(mkState(), { id: 'x', hall: 'sundis', day: 'mon', from: '16:00', to: '17:00', half: 'A', teamId: 'A', kind: 'extra', locked: false });
     expect(t.schedule.find((e) => e.id === 'x')).toMatchObject({ kind: 'extra', locked: false, manual: true });
   });
 
-  test('toggleLock växlar låsning', () => {
+  test('toggleLock toggles the lock', () => {
     const s = mkState();
     const t = toggleLock(s, 'e1');
     expect(find(t, 'e1').locked).toBe(true);

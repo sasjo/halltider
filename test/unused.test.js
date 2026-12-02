@@ -3,7 +3,7 @@ import { unusedTime } from '../src/core/unused.js';
 
 const hall = (o) => ({ id: 'h', name: 'Hall', halves: 2, slotMinutes: 30, availability: [], ...o });
 
-test('ledig halva syns när andra halvan är bokad av annan förening', () => {
+test('free half is shown when the other half is booked by another club', () => {
   const state = {
     halls: [hall({ availability: [{ day: 'sun', from: '09:00', to: '10:00' }] })],
     lockedBookings: [{ id: 'x', hall: 'h', day: 'sun', from: '09:00', to: '10:00', half: 'B', label: 'Annan förening' }],
@@ -12,7 +12,7 @@ test('ledig halva syns när andra halvan är bokad av annan förening', () => {
   expect(unusedTime(state, [])).toEqual([{ hall: 'h', day: 'sun', from: '09:00', to: '10:00', half: 'A' }]);
 });
 
-test('helt ledig tid slås ihop till helplan och sammanhängande intervall', () => {
+test('fully free time is merged into full court and contiguous intervals', () => {
   const state = {
     halls: [hall({ availability: [{ day: 'mon', from: '16:00', to: '18:00' }] })],
     lockedBookings: [],
@@ -25,7 +25,7 @@ test('helt ledig tid slås ihop till helplan och sammanhängande intervall', () 
   ]);
 });
 
-test('helplanspass och öppen verksamhet tar hela hallen', () => {
+test('full-court sessions and open activities take the whole hall', () => {
   const state = {
     halls: [hall({ availability: [{ day: 'sun', from: '19:00', to: '21:00' }] })],
     lockedBookings: [],
@@ -35,7 +35,7 @@ test('helplanspass och öppen verksamhet tar hela hallen', () => {
   expect(unusedTime(state, schedule)).toEqual([]);
 });
 
-test('hall med en halva', () => {
+test('hall with one half', () => {
   const state = {
     halls: [hall({ halves: 1, availability: [{ day: 'tue', from: '16:00', to: '17:00' }] })],
     lockedBookings: [],

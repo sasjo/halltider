@@ -1,4 +1,4 @@
-// Seedad slumpgenerator (mulberry32). Samma seed ger alltid samma talföljd.
+// Seeded random number generator (mulberry32). The same seed always gives the same sequence.
 
 export function mulberry32(seed) {
   let a = seed >>> 0;
@@ -11,7 +11,7 @@ export function mulberry32(seed) {
   };
 }
 
-/** Fisher–Yates på en kopia. */
+/** Fisher–Yates shuffle on a copy. */
 export function shuffled(list, rng) {
   const a = [...list];
   for (let i = a.length - 1; i > 0; i--) {

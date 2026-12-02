@@ -31,7 +31,7 @@ const e = (teamId, day, from, to, half = 'A', extra = {}) => ({
 const codes = (vs) => vs.map((v) => v.code);
 const errors = (vs) => vs.filter((v) => v.severity === 'error');
 
-// Ett giltigt schema för A9 (3 pass, 1 helplan), A7 (3), T3 (1), M5 (2), SEN (2).
+// A valid schedule for A9 (3 sessions, 1 full court), A7 (3), T3 (1), M5 (2), SEN (2).
 function goodSchedule() {
   return [
     e('A9', 'mon', '21:00', '22:00', 'full'),
@@ -49,17 +49,17 @@ function goodSchedule() {
 }
 
 describe('validate', () => {
-  test('ett korrekt schema ger inga fel och inga varningar', () => {
+  test('a correct schedule gives no errors and no warnings', () => {
     const s = mkState({});
     expect(validate(s, goodSchedule())).toEqual([]);
   });
 
-  test('använder state.schedule om inget schema anges', () => {
+  test('uses state.schedule if no schedule is given', () => {
     const s = mkState({ schedule: goodSchedule() });
     expect(validate(s)).toEqual([]);
   });
 
-  test('krock på samma halvplan är ett fel', () => {
+  test('clash on the same half court is an error', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), e('SEN', 'mon', '19:30', '20:30', 'A')];
     const v = errors(validate(s, sch));
@@ -67,19 +67,19 @@ describe('validate', () => {
     expect(v.find((x) => x.code === 'overlap').message).toMatch(/krock/i);
   });
 
-  test('helplan krockar med pass på halvplan', () => {
+  test('full court clashes with a session on a half court', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), e('SEN', 'mon', '21:30', '22:00', 'B')];
     expect(codes(errors(validate(s, sch)))).toContain('overlap');
   });
 
-  test('olika halvor samtidigt är ok', () => {
+  test('different halves at the same time is ok', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), e('SEN', 'mon', '19:00', '20:00', 'B')];
     expect(errors(validate(s, sch))).toEqual([]);
   });
 
-  test('krock med låst bokning är ett fel', () => {
+  test('clash with a locked booking is an error', () => {
     const s = mkState({
       lockedBookings: [{ id: 'match', hall: 'sundis', day: 'wed', from: '19:00', to: '22:00', half: 'full', label: 'Matchtid', kind: 'match' }],
     });
@@ -88,13 +88,13 @@ describe('validate', () => {
     expect(v[0].message).toMatch(/Matchtid/);
   });
 
-  test('utanför hallens tider är ett fel', () => {
+  test('outside hall hours is an error', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), e('SEN', 'sun', '21:30', '22:30', 'A')];
     expect(codes(errors(validate(s, sch)))).toContain('outside-hall-hours');
   });
 
-  test('mer än ett pass per dag är ett fel', () => {
+  test('more than one session per day is an error', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), e('A9', 'wed', '20:00', '21:00', 'B')];
     const v = errors(validate(s, sch));
@@ -102,19 +102,19 @@ describe('validate', () => {
     expect(v.find((x) => x.code === 'max-per-day').teamId).toBe('A9');
   });
 
-  test('okänt lag är ett fel', () => {
+  test('unknown team is an error', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), e('X', 'sun', '19:00', '20:00', 'B')];
     expect(codes(errors(validate(s, sch)))).toContain('unknown-team');
   });
 
-  test('pass utan lag (öppen verksamhet) är ok', () => {
+  test('session without team (open activity) is ok', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), { id: 'o', hall: 'sundis', day: 'sun', from: '19:00', to: '20:00', half: 'B', teamId: null, kind: 'open', label: 'Öppen hall', locked: false }];
     expect(validate(s, sch)).toEqual([]);
   });
 
-  test('helgregeln: lag med ≤ 2 träningar på helg före 19 ger varning', () => {
+  test('weekend rule: team with <= 2 trainings on a weekend before 19 gives a warning', () => {
     const s = mkState({});
     const sch = goodSchedule().map((x) => (x.teamId === 'SEN' && x.day === 'thu' ? { ...x, day: 'sun', from: '17:00', to: '18:00' } : x));
     const v = validate(s, sch);
@@ -123,13 +123,13 @@ describe('validate', () => {
     expect(v.find((x) => x.code === 'weekend').severity).toBe('warning');
   });
 
-  test('söndag kväll efter 19 bryter inte helgregeln', () => {
+  test('Sunday evening after 19 does not break the weekend rule', () => {
     const s = mkState({});
     const sch = goodSchedule().map((x) => (x.teamId === 'SEN' && x.day === 'thu' ? { ...x, day: 'sun', from: '19:00', to: '20:00' } : x));
     expect(codes(validate(s, sch))).not.toContain('weekend');
   });
 
-  test('utanför gruppens tidsfönster ger varning (åk 3 på onsdag)', () => {
+  test('outside the group time windows gives a warning (grade 3 on Wednesday)', () => {
     const s = mkState({});
     const sch = goodSchedule().map((x) => (x.teamId === 'T3' ? { ...x, day: 'wed' } : x));
     const v = validate(s, sch);
@@ -137,19 +137,19 @@ describe('validate', () => {
     expect(v.find((x) => x.code === 'outside-window').teamId).toBe('T3');
   });
 
-  test('mellanstadiet: två pass måndag ger varning om fördelning mån/tis + fredag', () => {
+  test('middle school: two sessions on Monday give a warning about the Mon/Tue + Friday distribution', () => {
     const s = mkState({});
     const sch = goodSchedule().map((x) => (x.teamId === 'M5' && x.day === 'fri' ? { ...x, day: 'tue' } : x));
     expect(codes(validate(s, sch))).toContain('session-windows');
   });
 
-  test('dagar i rad: lag med 2 träningar', () => {
+  test('consecutive days: team with 2 trainings', () => {
     const s = mkState({});
     const sch = goodSchedule().map((x) => (x.teamId === 'SEN' && x.day === 'thu' ? { ...x, day: 'wed', half: 'B', from: '20:00', to: '21:00' } : x));
     expect(codes(validate(s, sch))).toContain('consecutive-days');
   });
 
-  test('dagar i rad: lag med 3 träningar får ha två men inte tre i rad (sön→mån räknas)', () => {
+  test('consecutive days: team with 3 trainings may have two but not three in a row (Sun to Mon counts)', () => {
     const s = mkState({});
     const two = goodSchedule().map((x) => (x.teamId === 'A7' && x.day === 'thu' ? { ...x, day: 'fri', half: 'B' } : x));
     expect(codes(validate(s, two))).not.toContain('consecutive-days');
@@ -157,7 +157,7 @@ describe('validate', () => {
     expect(codes(validate(s, three))).toContain('consecutive-days');
   });
 
-  test('för få policypass ger varning', () => {
+  test('too few policy sessions gives a warning', () => {
     const s = mkState({});
     const sch = goodSchedule().filter((x) => !(x.teamId === 'A7' && x.day === 'thu'));
     const v = validate(s, sch);
@@ -166,13 +166,13 @@ describe('validate', () => {
     expect(w.message).toMatch(/2 av 3/);
   });
 
-  test('helplan utan rätt (liten trupp) ger varning', () => {
+  test('full court without entitlement (small squad) gives a warning', () => {
     const s = mkState({});
     const sch = goodSchedule().map((x) => (x.teamId === 'A7' && x.day === 'thu' ? { ...x, half: 'full' } : x));
     expect(codes(validate(s, sch))).toContain('full-court');
   });
 
-  test('policypass i Sunderbyskolan för åk 3 ger varning, extratid där gör det inte', () => {
+  test('policy session in Sunderbyskolan for grade 3 gives a warning, extra time there does not', () => {
     const s = mkState({});
     const t3 = (kind) =>
       goodSchedule().map((x) => (x.teamId === 'T3' ? { ...x, hall: 'sunderbyskolan', half: 'full', day: 'mon', kind } : x));
@@ -181,13 +181,13 @@ describe('validate', () => {
     expect(validate(s, withExtra)).toEqual([]);
   });
 
-  test('halva A/B i hall utan halvor är ett fel', () => {
+  test('half A/B in a hall without halves is an error', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), { ...e('T3', 'mon', '16:00', '17:00', 'A'), hall: 'sunderbyskolan', kind: 'extra' }];
     expect(codes(errors(validate(s, sch)))).toContain('invalid-half');
   });
 
-  test('alla meddelanden är på svenska och har severity', () => {
+  test('all messages are in Swedish and have severity', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), e('A9', 'wed', '19:30', '20:30', 'A'), e('X', 'sun', '23:00', '23:30')];
     for (const v of validate(s, sch)) {
@@ -199,7 +199,7 @@ describe('validate', () => {
 });
 
 describe('teamReport', () => {
-  test('status ok, missing och extra', () => {
+  test('status ok, missing and extra', () => {
     const s = mkState({});
     const sch = [
       ...goodSchedule().filter((x) => !(x.teamId === 'A7' && x.day === 'thu')),
@@ -216,14 +216,14 @@ describe('teamReport', () => {
     expect(r('SEN')).toMatchObject({ groupId: 'senior', required: 2, fullCourt: true, status: 'ok' });
   });
 
-  test('avstådda tider räknas av', () => {
+  test('waived sessions are deducted', () => {
     const s = mkState({});
     s.teams.find((t) => t.id === 'A7').declinedSessions = 1;
     const sch = goodSchedule().filter((x) => !(x.teamId === 'A7' && x.day === 'thu'));
     expect(teamReport(s, sch).find((x) => x.teamId === 'A7')).toMatchObject({ required: 2, status: 'ok' });
   });
 
-  test('lag utan grupp rapporteras utan att kasta', () => {
+  test('team without group is reported without throwing', () => {
     const s = mkState({});
     s.teams.push({ id: 'Q', name: 'Q', gender: 'X', birthYears: [], squadSize: null });
     const r = teamReport(s, []).find((x) => x.teamId === 'Q');

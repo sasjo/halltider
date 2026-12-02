@@ -16,8 +16,8 @@ const mk = () => {
   return { state, touch: vi.fn(), toast: vi.fn() };
 };
 
-describe('lagtabell', () => {
-  test('sorterad med mellanrubriker, utan id-kolumn, state.teams orörd', () => {
+describe('team table', () => {
+  test('sorted with subheadings, without id column, state.teams untouched', () => {
     const ctx = mk();
     const el = renderTeams(ctx);
     const heads = [...el.querySelectorAll('tr.group-heading')].map((r) => r.textContent);
@@ -32,7 +32,7 @@ describe('lagtabell', () => {
     return document.querySelector('.modal');
   };
 
-  test('Lägg till lag frågar efter namn, kön och födelseår', async () => {
+  test('Adding a team asks for name, gender and birth year', async () => {
     const ctx = mk();
     const m = openAddDialog(ctx);
     m.querySelector('input[name="name"]').value = 'F11/12';
@@ -44,7 +44,7 @@ describe('lagtabell', () => {
     document.body.innerHTML = '';
   });
 
-  test('kön måste väljas, inget förval', async () => {
+  test('gender must be chosen, no preselection', async () => {
     const ctx = mk();
     const m = openAddDialog(ctx);
     expect(m.querySelector('input[name="gender"]:checked')).toBeNull();
@@ -56,7 +56,7 @@ describe('lagtabell', () => {
     document.body.innerHTML = '';
   });
 
-  test('födelseår eller åldersgrupp krävs', async () => {
+  test('birth year or age group is required', async () => {
     const ctx = mk();
     const m = openAddDialog(ctx);
     m.querySelector('input[name="name"]').value = 'Damlaget';
@@ -70,7 +70,7 @@ describe('lagtabell', () => {
     document.body.innerHTML = '';
   });
 
-  test('kön X visas som Mix', () => {
+  test('gender X is shown as Mix', () => {
     const ctx = mk();
     const opts = [...renderTeams(ctx).querySelector('tbody select').options].map((o) => [o.value, o.textContent]);
     expect(opts).toEqual([['F', 'F'], ['P', 'P'], ['X', 'Mix']]);

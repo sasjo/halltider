@@ -1,4 +1,4 @@
-// Minimal hjälpfunktion för att bygga DOM utan ramverk.
+// Minimal helper for building DOM without a framework.
 export function h(tag, props = {}, ...children) {
   const el = document.createElement(tag);
   let value;
