@@ -19,7 +19,7 @@
 // Poängen är lexikografisk: hårda regler/policy (saknade pass, oplacerad öppen verksamhet)
 // ≫ huvuddag per kön ≫ träningsblock ≫ övriga önskemål. Se blocks.js.
 
-import { DAYS, DAY_NAMES, parseTime, formatTime } from './model.js';
+import { DAYS, DAY_NAMES, parseTime, formatTime, startStep } from './model.js';
 import { mulberry32 } from './rng.js';
 import {
   halvesOf,
@@ -183,7 +183,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     const hall = halls.get(hallId);
     if (!hall) return [];
     const halves = hall.halves === 2 ? (mode === 'full' ? ['full'] : ['A', 'B']) : ['full'];
-    const step = hall.slotMinutes || 30;
+    const step = startStep(hall);
     const seen = new Set();
     const out = [];
     for (const w of windows) {

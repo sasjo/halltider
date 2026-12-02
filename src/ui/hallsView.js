@@ -62,6 +62,16 @@ export function renderHalls(ctx) {
 
   const hallPanels = state.halls.map((hall) => h('div', { class: 'subpanel' },
     h('h3', {}, `${hall.name} (${hall.halves === 2 ? 'två halvor' : 'en hel plan'}, ${hall.slotMinutes} min)`),
+    h('label', { class: 'inline-field' }, 'Passen börjar ',
+      h('select', {
+        value: hall.startMinutes === 60 ? '60' : '',
+        onchange: (e) => {
+          if (e.target.value) hall.startMinutes = Number(e.target.value); else delete hall.startMinutes;
+          ctx.touch({ render: true });
+        },
+      },
+      h('option', { value: '' }, `var ${hall.slotMinutes ?? 30}:e minut`),
+      h('option', { value: '60' }, 'på hel timme'))),
     listEditor(ctx, {
       title: 'Tillgängliga tider',
       items: hall.availability,

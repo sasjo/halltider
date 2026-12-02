@@ -1,7 +1,7 @@
 // Validering av ett schema mot hårda krav och policyn, samt policyrapport per lag.
 // Exporterar också små hjälpfunktioner som generatorn återanvänder.
 
-import { DAYS, DAY_NAMES, parseTime, gradeOf, groupOf, requiredSessions, fullCourtEligible } from './model.js';
+import { DAYS, DAY_NAMES, parseTime, gradeOf, groupOf, requiredSessions, fullCourtEligible, startStep } from './model.js';
 
 // ---------- hjälpfunktioner ----------
 
@@ -171,6 +171,11 @@ export function validate(state, schedule = state.schedule) {
     }
     if (f >= t || !withinAvailability(hall, e.day, f, t)) {
       add('error', 'outside-hall-hours', `${text} ligger utanför ${hall.name}s tider`, { entryId: e.id, teamId: e.teamId ?? undefined });
+    }
+    const step = startStep(hall);
+    if (e.teamId && step > (hall.slotMinutes ?? 30) && f % step !== 0) {
+      const what = step === 60 ? 'på hel timme' : `på jämna ${step} minuter`;
+      add('warning', 'start-time', `${text}: passen i ${hall.name} ska börja ${what}`, { entryId: e.id, teamId: e.teamId });
     }
     valid.push({ e, hall, f, t });
   }

@@ -71,6 +71,11 @@ export function fullCourtEligible(team, group, policy) {
   return typeof team.squadSize === 'number' && team.squadSize >= policy.fullCourtMinSquad;
 }
 
+/** Steg för passens starttider i hallen (t.ex. 60 = bara hela timmar). Standard: hallens rutstorlek. */
+export function startStep(hall) {
+  return hall.startMinutes ?? hall.slotMinutes ?? 30;
+}
+
 export function createEmptyState(policy = defaultPolicy) {
   return {
     app: 'halltider',

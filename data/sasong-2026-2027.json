@@ -52,6 +52,7 @@
       "name": "Sunderbyskolan",
       "halves": 1,
       "slotMinutes": 30,
+      "startMinutes": 60,
       "availability": [
         {
           "day": "mon",

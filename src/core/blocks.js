@@ -15,7 +15,7 @@
 //  - improveSchedule(...): lokal sökning som flyttar och byter olåsta pass så länge alla hårda
 //    regler håller och varje pass stannar i sitt tidsfönster (aldrig sämre nivå i fönsterordningen).
 
-import { DAYS, parseTime } from './model.js';
+import { DAYS, parseTime, startStep } from './model.js';
 import {
   teamMeta,
   halvesOf,
@@ -363,7 +363,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     e.cls = classOf(e, m, e.day, e.f, e.t, e.half);
     if (e.cls === Infinity) continue;
     const len = e.t - e.f;
-    const step = hall.slotMinutes || 30;
+    const step = startStep(hall);
     const modes = hall.halves === 2 ? (e.half === 'full' ? ['full'] : ['A', 'B']) : ['full'];
     const days = new Set(e.tiers.flat().flatMap((w) => w.days));
     const positions = [];
