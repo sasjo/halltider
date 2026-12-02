@@ -44,6 +44,7 @@ Arbetsgruppen tog ställning 2026-12-02. Besluten är införda i `halltidspolicy
 | R9 | Vad är ett motionslag? | *Lag* spelar seriespel eller sammandrag och har rätt till policytider. Motionsbasket och Öppen hall är öppen verksamhet. Damlaget div 2 är ett seniorlag. Små trupper ska inte ha helplan. |
 | R8 | Avstå tider (ny) | Ett lag kan avstå tider i sin runda, t.ex. om det är sammanslaget med en annan klubb. Tiderna går vidare till nästa lag. |
 | R10 | Byta tider (ny) | Lag får byta tider med varandra, men först efter att alla rundor och extratider delats ut. Hallansvarig meddelas. Byten ska inte bryta mot policyn och bör inte splittra block. |
+| R11 | Öppen verksamhet vs lag | Öppen hall och Motion behåller sina tider så länge alla lag får sina policytider. Styrelsen beslutar om de ska ge plats för extratider. |
 
 ## C. Kapacitet
 

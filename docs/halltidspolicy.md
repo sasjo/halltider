@@ -48,7 +48,7 @@ Fördelningen görs i den här ordningen:
 2. **Sunderbyskolan.** Förskoleklass – åk 2 får sina tider först. Tider som blir över erbjuds i första hand åk 3 och sedan mellanstadiet, alltså de yngsta först. De delas bara ut om laget bekräftar att det kommer att använda dem.
 3. **Helplan i Sundis.** Lag som har rätt till helplan får 21–22, äldsta laget först. Räcker inte 21–22 används 20–21.
 4. **Grundtilldelning i Sundis.** Tiderna delas ut i rundor. Alla lag får sin första tid innan något lag får sin andra, och så vidare tills alla lag har sina policytider. Inom varje runda väljer äldsta laget först.
-5. **Öppen verksamhet.** Öppen hall och motionsbasket får tider som blir över efter grundtilldelningen.
+5. **Öppen verksamhet.** Öppen hall och motionsbasket får tider som blir över efter grundtilldelningen. De behåller sina vanliga tider så länge alla lag ändå får sina policytider, och lagens tider planeras då runt dem. Bara om ett lag annars skulle bli utan en policytid får det lagets tid gå före. Vill man i stället ge öppen verksamhets tider till lagen som extratider beslutar styrelsen det inför säsongen.
 6. **Extratider i Sundis.** Det som sedan blir över erbjuds lagen en tid i taget. Ett lag kan tacka nej, och då går tiden vidare till nästa lag i turordningen. Det finns inget tak för hur många extratider ett lag kan få. Turordningen är:
    1. Åk 9.
    2. Åk 8.
