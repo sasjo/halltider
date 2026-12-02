@@ -73,7 +73,18 @@ Fördelningen görs i den här ordningen:
   - Lag med 1–2 träningar per vecka tränar inte två dagar i rad.
   - Lag med 3 eller fler träningar kan ha två dagar i rad men inte tre. Måndag, tisdag och fredag är alltså okej, men inte söndag, måndag och tisdag.
 
-## 4. Att avstå tider
+## 4. Att avstå och byta tider
+
+### Byta tider
+
+Två lag kan komma överens om att byta tider med varandra, till exempel så att det ena lagets måndagstid byts mot det andra lagets tisdagstid.
+
+- Byten görs först **efter** att alla rundor, inklusive extratiderna, har delats ut enligt policyn. Ett byte påverkar alltså aldrig fördelningen.
+- Båda lagen ska vara överens, och hallansvarig meddelas så att schemat uppdateras.
+- Bytet ska inte bryta mot policyns krav i avsnitt 2, till exempel helgtid före 19 för ett lag med 1–2 träningar.
+- Undvik byten som splittrar träningsblock, eftersom blocken finns för att lagen ska kunna samträna.
+
+### Avstå tider
 
 Ett lag kan avstå en eller flera av sina policytider i sin runda. Det kan till exempel vara rimligt för ett lag som är sammanslaget med en annan klubb och därför kan träna i den klubbens anläggning, som Gammelstad eller Tunaskolan.
 
