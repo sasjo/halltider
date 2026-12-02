@@ -36,11 +36,12 @@ Arbetsgruppen tog ställning 2026-12-02. Besluten är införda i `halltidspolicy
 |---|---|---|
 | R1 | Seniorer på söndag krockade med regeln om ingen helg | Helgregeln gäller före kl. 19. Söndagskvällen går i första hand till lag som redan har två vardagstider. |
 | R2 | Sunderbyskolan på söndag | Täcks av R1. Söndagstiderna där användes i praktiken inte. Ny princip: tider lämnas hellre tomma än fylls ut. |
-| R3 | Extratider hamnade hos motionslag | Lag med 2 träningar (motion) får inga extratider. Turordning: åk 9, åk 8, gymnasie/senior med 3, sedan övriga äldst först. |
+| R3 | Extratider hamnade hos motionslag | Ändrat genom R9. Turordning: åk 9, åk 8, gymnasie/senior med 3, åk 7, gymnasie/senior med 2, sedan övriga äldst först. Extratider erbjuds och kan tackas nej till. |
 | R4 | Två prioriteringsordningar | Sunderbyskolan för åk 3 och äldre är alltid extratid, de yngsta först, och räknas inte mot policyn. |
-| R5 | 90 min för lag med 2 träningar | Gäller enligt R3 inte motionslag. |
+| R5 | 90 min för lag med 2 träningar | Ja, i sin tur enligt turordningen. |
 | R6 | Uppföljning | Obligatoriskt hallmöte i december, som styrelsen kallar till. Inget mekaniskt mått. |
 | R7 | Process för underlag | Anmälan senast 15 augusti. |
+| R9 | Vad är ett motionslag? | *Lag* spelar seriespel eller sammandrag och har rätt till policytider. Motionsbasket och Öppen hall är öppen verksamhet. Damlaget div 2 är ett seniorlag. Små trupper ska inte ha helplan. |
 | R8 | Avstå tider (ny) | Ett lag kan avstå tider i sin runda, t.ex. om det är sammanslaget med en annan klubb. Tiderna går vidare till nästa lag. |
 
 ## C. Kapacitet

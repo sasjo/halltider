@@ -4,6 +4,8 @@
 
 ## 1. Grundprinciper
 
+**Begrepp.** Ett *lag* är en trupp som spelar seriespel eller deltar i sammandrag, och bara lag har rätt till policytider. *Öppen hall* och *motionsbasket* är öppen verksamhet utan seriespel. Den får tider som blir över efter lagens grundtilldelning.
+
 1. Halltider ägs av sektionen. De fördelas enligt denna policy och lånas ut till lagen för en säsong i taget.
 2. Föreningen ställer upp med **ett lag per åldersklass** (flickor respektive pojkar). Ett sammanslaget lag räknas till sin **äldsta** årskull.
 3. Vid fördelningen tas ingen hänsyn till tränare som har flera lag eller till spelare som utövar andra sporter.
@@ -30,7 +32,9 @@
 - lagets ambition och serienivå,
 - om laget har aktiva tränare eller är ett motionslag.
 
-Ett lag med 3 träningar behandlas som åk 9. Ett lag med 2 träningar räknas som motionsbasket.
+Ett lag med 3 träningar behandlas som åk 9. Ett lag som bara vill ha 1 träning avstår den andra enligt avsnitt 4.
+
+Helplan är till för trupper som spelar helplan. En liten trupp som tränar på halvplan ska inte ha hela hallen till förfogande.
 
 "I första hand efter 19" betyder att laget får tid före 19 om det inte ryms efter 19, i första hand fredag 16–19. De yngsta lagen flyttas först.
 
@@ -45,16 +49,18 @@ Fördelningen görs i den här ordningen:
 3. **Helplan i Sundis.** Lag som har rätt till helplan får 21–22, äldsta laget först. Räcker inte 21–22 används 20–21.
 4. **Grundtilldelning i Sundis.** Tiderna delas ut i rundor. Alla lag får sin första tid innan något lag får sin andra, och så vidare tills alla lag har sina policytider. Inom varje runda väljer äldsta laget först.
 5. **Öppen verksamhet.** Öppen hall och motionsbasket får tider som blir över efter grundtilldelningen.
-6. **Extratider i Sundis.** Det som sedan blir över delas ut en tid i taget. Det finns inget tak för hur många extratider ett lag kan få. Turordningen är:
+6. **Extratider i Sundis.** Det som sedan blir över erbjuds lagen en tid i taget. Ett lag kan tacka nej, och då går tiden vidare till nästa lag i turordningen. Det finns inget tak för hur många extratider ett lag kan få. Turordningen är:
    1. Åk 9.
    2. Åk 8.
    3. Gymnasie/seniorlag med 3 träningar.
-   4. Övriga lag, äldst först.
+   4. Åk 7.
+   5. Gymnasie/seniorlag med 2 träningar.
+   6. Övriga lag, äldst först.
 
-   Gymnasie/seniorlag med 2 träningar och lag som har avstått tider (se avsnitt 4) får inga extratider.
+   Lag som har avstått tider (se avsnitt 4) får inga extratider.
 
    Extratiderna används i första hand så här:
-   1. Två av passen förlängs till 90 min, för åk 8 och äldre.
+   1. Två av passen förlängs till 90 min, för åk 8 och äldre (inklusive gymnasie/seniorlag).
    2. Åk 8 och sedan åk 7 får en helplan.
    3. Laget får ytterligare pass.
 
