@@ -64,7 +64,7 @@ function teamRow(ctx, team) {
     },
   });
 
-  const autoLabel = hasYears && auto ? `Automatiskt (${auto})` : 'Välj grupp …';
+  const autoLabel = hasYears && auto ? 'Automatisk' : 'Välj grupp …'; // gruppen syns i mellanrubriken
   const groupCell = h('td', { class: 'group-cell' },
     h('select', {
       value: team.group ?? '',

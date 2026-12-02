@@ -120,3 +120,4 @@ table.report tr.status-extra td { background: #e0f2fe; }
 /* Oanvänd halltid */
 .unused ul { margin: 4px 0 0; padding-left: 20px; }
 .inline-field { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 10px; }
+.group-cell select { width: 8.5em; }
