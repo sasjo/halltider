@@ -8,7 +8,8 @@
 2. Föreningen ställer upp med **ett lag per åldersklass** (flickor respektive pojkar). Ett sammanslaget lag räknas till sin **äldsta** årskull.
 3. Vid fördelningen tas ingen hänsyn till tränare som har flera lag eller till spelare som utövar andra sporter.
 4. Ett lag tränar högst **en gång per dag**.
-5. Lag med 1–2 träningar per vecka får inga helgtider, eftersom de träningarna ofta faller bort på grund av matcher och sammandrag.
+5. Lag med 1–2 träningar per vecka får inga tider **på helger före kl. 19**, eftersom de ofta faller bort på grund av matcher och sammandrag. Söndag kväll räknas som en vardagskväll.
+6. Tider som inget lag behöver lämnas tomma. Vi fyller inte ut schemat med tider som inte kommer att användas.
 
 ## 2. Tider per åldersgrupp
 
@@ -29,21 +30,31 @@
 - lagets ambition och serienivå,
 - om laget har aktiva tränare eller är ett motionslag.
 
-Ett lag med 3 träningar behandlas som åk 9.
+Ett lag med 3 träningar behandlas som åk 9. Ett lag med 2 träningar räknas som motionsbasket.
 
 "I första hand efter 19" betyder att laget får tid före 19 om det inte ryms efter 19, i första hand fredag 16–19. De yngsta lagen flyttas först.
+
+**Sunderbyskolan** är till för förskoleklass – åk 2. Tider där för åk 3 och äldre är alltid extratider och räknas inte mot lagets policytider.
 
 ## 3. Så fördelas tiderna
 
 Fördelningen görs i den här ordningen:
 
 1. **Låsta tider.** Matchtid läggs in först. Lördag 09–10 i Sundis är antingen Öppen hall eller matchtid, och det bestäms inför varje säsong.
-2. **Sunderbyskolan.** Förskoleklass – åk 2 får sina tider först. Tider som blir över går i första hand till åk 3 och sedan till mellanstadiet.
+2. **Sunderbyskolan.** Förskoleklass – åk 2 får sina tider först. Tider som blir över erbjuds i första hand åk 3 och sedan mellanstadiet, alltså de yngsta först. De delas bara ut om laget bekräftar att det kommer att använda dem.
 3. **Helplan i Sundis.** Lag som har rätt till helplan får 21–22, äldsta laget först. Räcker inte 21–22 används 20–21.
 4. **Grundtilldelning i Sundis.** Tiderna delas ut i rundor. Alla lag får sin första tid innan något lag får sin andra, och så vidare tills alla lag har sina policytider. Inom varje runda väljer äldsta laget först.
 5. **Öppen verksamhet.** Öppen hall och motionsbasket får tider som blir över efter grundtilldelningen.
-6. **Extratider.** Det som sedan blir över delas ut en tid i taget, äldsta laget först. Det finns inget tak för hur många extratider ett lag kan få. Extratiderna används i första hand så här:
-   1. Två av passen för åk 8 och äldre förlängs till 90 min.
+6. **Extratider i Sundis.** Det som sedan blir över delas ut en tid i taget. Det finns inget tak för hur många extratider ett lag kan få. Turordningen är:
+   1. Åk 9.
+   2. Åk 8.
+   3. Gymnasie/seniorlag med 3 träningar.
+   4. Övriga lag, äldst först.
+
+   Gymnasie/seniorlag med 2 träningar och lag som har avstått tider (se avsnitt 4) får inga extratider.
+
+   Extratiderna används i första hand så här:
+   1. Två av passen förlängs till 90 min, för åk 8 och äldre.
    2. Åk 8 och sedan åk 7 får en helplan.
    3. Laget får ytterligare pass.
 
@@ -51,14 +62,26 @@ Fördelningen görs i den här ordningen:
 
 - **Träningsblock.** Lag av samma kön i närliggande åldrar tränar efter varandra samma dag. Det gör det lättare att samträna och förbereder för sammanslagningar, och det blir viktigare ju äldre lagen är. Exempel: måndag 20–21 flickor åk 7–8 halvplan, 21–22 flickor åk 9 helplan.
 - **Olika dagar för flickor och pojkar.** Flickor och pojkar har var sina huvuddagar, t.ex. flickor måndag och pojkar tisdag, så att schemat blir förutsägbart.
+- **Söndag kväll.** Söndagskvällens tider går i första hand till lag som redan har två tider på vardagar.
 - **Inte dagar i rad.**
   - Lag med 1–2 träningar per vecka tränar inte två dagar i rad.
   - Lag med 3 eller fler träningar kan ha två dagar i rad men inte tre. Måndag, tisdag och fredag är alltså okej, men inte söndag, måndag och tisdag.
 
-## 4. Uppföljning
+## 4. Att avstå tider
 
-- Hur tiderna används stäms av på varje sektionsstyrelsemöte.
-- **Hallmöte i december.** Där ser vi över hur tiderna används. Lag som upphört eller slagits ihop lämnar tillbaka sina tider, och lag med fler tider än de använder får lämna ifrån sig. Schemat läggs om utifrån detta.
+Ett lag kan avstå en eller flera av sina policytider i sin runda. Det kan till exempel vara rimligt för ett lag som är sammanslaget med en annan klubb och därför kan träna i den klubbens anläggning, som Gammelstad eller Tunaskolan.
+
+- Tider som laget avstår går vidare till nästa lag i turordningen.
+- Laget kan få tillbaka tiderna tidigast vid nästa hallmöte, och bara om det finns lediga tider.
+- Ett lag som avstått tider får inga extratider samma säsong.
+
+När lag slås ihop med lag från andra föreningar bestäms fördelningen av träningstider mellan klubbarna i dialog med dem.
+
+## 5. Process och uppföljning
+
+- **Anmälan senast 15 augusti.** Lagen anmäler till hallansvarig vilka lag som finns, hur många spelare truppen har och om laget vill avstå tider. Gymnasie/seniorlag anmäler också ambition och tränare. Styrelsen beslutar därefter om antalet träningar för gymnasie/seniorlag.
+- **Halltidsmöte inför säsongen.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Det preliminära schemat gås igenom och fastställs.
+- **Hallmöte i december.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Vi går ärligt igenom hur tiderna faktiskt används. Lag som upphört eller slagits ihop lämnar tillbaka sina tider, och lag med fler tider än de använder får lämna ifrån sig. Schemat läggs om utifrån detta.
+- Hur tiderna används stäms också av på varje sektionsstyrelsemöte.
 - Tider som ett lag inte använder lämnas tillbaka till sektionen. De får inte ges bort till andra permanent.
 - Byten av tider med innebandyn görs i dialog, och öppningar kan gå åt båda hållen.
-- När lag slås ihop med lag från andra föreningar bestäms fördelningen av träningstider mellan klubbarna i dialog med dem.

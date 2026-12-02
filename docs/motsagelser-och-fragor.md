@@ -30,6 +30,19 @@ Arbetsgruppen tog ställning 2026-12-02. Besluten är införda i `halltidspolicy
 | B8 | Spegelsalen | Stryks ur schemat. |
 | B9 | Dagar i rad | Max 1 träning per dag. Lag med 1–2 träningar/vecka tränar inte dagar i rad. Lag med 3 eller fler kan ha två dagar i rad men inte tre. |
 
+## R. Granskning av utkastet (2026-12-02)
+
+| # | Fråga | Beslut |
+|---|---|---|
+| R1 | Seniorer på söndag krockade med regeln om ingen helg | Helgregeln gäller före kl. 19. Söndagskvällen går i första hand till lag som redan har två vardagstider. |
+| R2 | Sunderbyskolan på söndag | Täcks av R1. Söndagstiderna där användes i praktiken inte. Ny princip: tider lämnas hellre tomma än fylls ut. |
+| R3 | Extratider hamnade hos motionslag | Lag med 2 träningar (motion) får inga extratider. Turordning: åk 9, åk 8, gymnasie/senior med 3, sedan övriga äldst först. |
+| R4 | Två prioriteringsordningar | Sunderbyskolan för åk 3 och äldre är alltid extratid, de yngsta först, och räknas inte mot policyn. |
+| R5 | 90 min för lag med 2 träningar | Gäller enligt R3 inte motionslag. |
+| R6 | Uppföljning | Obligatoriskt hallmöte i december, som styrelsen kallar till. Inget mekaniskt mått. |
+| R7 | Process för underlag | Anmälan senast 15 augusti. |
+| R8 | Avstå tider (ny) | Ett lag kan avstå tider i sin runda, t.ex. om det är sammanslaget med en annan klubb. Tiderna går vidare till nästa lag. |
+
 ## C. Kapacitet
 
 Sundis har 42 halvplanstimmar (mån, tis, tor, fre och sön kväll). Fyra helplanstider 21–22 gör att 34 blir kvar.
