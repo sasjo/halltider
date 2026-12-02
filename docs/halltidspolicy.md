@@ -100,7 +100,7 @@ När lag slås ihop med lag från andra föreningar bestäms fördelningen av tr
 
 - **Anmälan senast 15 augusti.** Lagen anmäler till hallansvarig vilka lag som finns, hur många spelare truppen har och om laget vill avstå tider. Gymnasie/seniorlag anmäler också ambition och tränare. Styrelsen beslutar därefter om antalet träningar för gymnasie/seniorlag.
 - **Halltidsmöte inför säsongen.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Det preliminära schemat gås igenom och fastställs.
-- **Hallmöte i december.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Vi går ärligt igenom hur tiderna faktiskt används. Lag som upphört eller slagits ihop lämnar tillbaka sina tider, och lag med fler tider än de använder får lämna ifrån sig. Schemat läggs om utifrån detta.
+- **Hallmöte i december.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Vi går igenom hur tiderna faktiskt används. Lag som upphört eller slagits ihop lämnar tillbaka sina tider, och lag med fler tider än de använder får lämna ifrån sig. Schemat läggs om utifrån detta.
 - Hur tiderna används stäms också av på varje sektionsstyrelsemöte.
 - Tider som ett lag inte använder lämnas tillbaka till sektionen. De får inte ges bort till andra permanent.
 - Byten av tider med innebandyn görs i dialog, och öppningar kan gå åt båda hållen.
