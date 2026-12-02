@@ -86,7 +86,15 @@ export function renderSchedule(ctx) {
   const variantList = ui.variants.length === 0 ? null : h('div', { class: 'variants' },
     h('h3', {}, `Varianter (${ui.variants.length})`),
     h('table', { class: 'form-table' },
-      h('thead', {}, h('tr', {}, ['#', 'Saknade policypass', 'Fel huvuddag', 'Könsbyten', 'Extratider', 'Oplacerade', ''].map((x) => h('th', {}, x)))),
+      h('thead', {}, h('tr', {}, [
+        ['#'],
+        ['Saknade policypass', 'Policytider som inte fick plats'],
+        ['Fel huvuddag', 'Pass på måndag/tisdag som ligger på det andra könets huvuddag'],
+        ['Brutna block', 'Antal gånger ett flicklag och ett pojklag tränar direkt efter varandra på samma planhalva'],
+        ['Extratider'],
+        ['Oplacerade', 'Öppen verksamhet som inte fick sin tid'],
+        [''],
+      ].map(([x, tip]) => h('th', tip ? { title: tip } : {}, x)))),
       h('tbody', {}, ui.variants.map((v, i) => {
         const s = variantSummary(v);
         const b = blockReport(state, v.schedule);

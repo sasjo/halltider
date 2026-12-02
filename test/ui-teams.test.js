@@ -26,16 +26,53 @@ describe('lagtabell', () => {
     expect(ctx.state.teams.map((t) => t.id)).toEqual(['p13', 'f8', 'tom']);
     expect(el.querySelector('.warning')).not.toBeNull();
   });
-  test('Lägg till lag skapar id från namn (via appens egen dialog)', async () => {
-    const ctx = mk();
+  const openAddDialog = (ctx) => {
     document.body.append(renderTeams(ctx));
     document.querySelector('button.primary').click();
-    const input = document.querySelector('.modal input');
-    expect(input).not.toBeNull();
-    input.value = 'F11/12';
-    document.querySelector('.modal [data-ok]').click();
+    return document.querySelector('.modal');
+  };
+
+  test('Lägg till lag frågar efter namn, kön och födelseår', async () => {
+    const ctx = mk();
+    const m = openAddDialog(ctx);
+    m.querySelector('input[name="name"]').value = 'F11/12';
+    m.querySelector('input[name="gender"][value="F"]').checked = true;
+    m.querySelector('input[name="birthYears"]').value = '2011, 2012';
+    m.querySelector('[data-ok]').click();
     await new Promise((r) => setTimeout(r, 0));
-    expect(ctx.state.teams.at(-1).id).toBe('f11-12');
+    expect(ctx.state.teams.at(-1)).toMatchObject({ id: 'f11-12', name: 'F11/12', gender: 'F', birthYears: [2011, 2012] });
     document.body.innerHTML = '';
+  });
+
+  test('kön måste väljas, inget förval', async () => {
+    const ctx = mk();
+    const m = openAddDialog(ctx);
+    expect(m.querySelector('input[name="gender"]:checked')).toBeNull();
+    m.querySelector('input[name="name"]').value = 'F21';
+    m.querySelector('input[name="birthYears"]').value = '2021';
+    m.querySelector('[data-ok]').click();
+    expect(document.querySelector('.modal .modal-error').textContent).toMatch(/Kön/);
+    expect(ctx.state.teams).toHaveLength(3);
+    document.body.innerHTML = '';
+  });
+
+  test('födelseår eller åldersgrupp krävs', async () => {
+    const ctx = mk();
+    const m = openAddDialog(ctx);
+    m.querySelector('input[name="name"]').value = 'Damlaget';
+    m.querySelector('input[name="gender"][value="F"]').checked = true;
+    m.querySelector('[data-ok]').click();
+    expect(document.querySelector('.modal .modal-error').textContent).toMatch(/[Ff]ödelseår/);
+    m.querySelector('select[name="group"]').value = 'senior';
+    m.querySelector('[data-ok]').click();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(ctx.state.teams.at(-1)).toMatchObject({ name: 'Damlaget', gender: 'F', group: 'senior', birthYears: [] });
+    document.body.innerHTML = '';
+  });
+
+  test('kön X visas som Mix', () => {
+    const ctx = mk();
+    const opts = [...renderTeams(ctx).querySelector('tbody select').options].map((o) => [o.value, o.textContent]);
+    expect(opts).toEqual([['F', 'F'], ['P', 'P'], ['X', 'Mix']]);
   });
 });

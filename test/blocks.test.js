@@ -8,7 +8,7 @@ import { validate } from '../src/core/validate.js';
 import { mulberry32 } from '../src/core/rng.js';
 
 // Nuläget före förbättringen (bästa varianten av generateVariants(grunddata, { count: 10 })):
-// seed 113, score 7.175, 11 pass på fel huvuddag (varav 3 mellanstadiet), 12 könsbyten,
+// seed 113, score 7.175, 11 pass på fel huvuddag (varav 3 mellanstadiet), 12 brutna block,
 // 1 varning (P11/12 tränar 3 dagar i rad).
 const BASELINE = { mainDayViolations: 11, ak46MainDayViolations: 3, genderSwitches: 12, warnings: 1 };
 
@@ -64,7 +64,7 @@ describe('huvuddag per kön', () => {
   });
 });
 
-describe('könsbyten', () => {
+describe('brutna block (flick- och pojklag direkt efter varandra)', () => {
   const s = () =>
     mkState({
       halls: [sundis(every(ALL_DAYS, '16:00', '22:00'))],
@@ -187,7 +187,7 @@ describe('grunddata 2026/27: huvuddag och block', () => {
     }
   });
 
-  test('klart färre pass på fel huvuddag och könsbyten än före förbättringen', () => {
+  test('klart färre pass på fel huvuddag och brutna block än före förbättringen', () => {
     const r = blockReport(state, best.schedule);
     // 11 → 7 och 12 → 7. Färre än 7 på fel huvuddag går bara om öppen verksamhet på söndag kväll
     // trängs undan (nivå 1); åk 3 F17 måste ligga tisdag eftersom fredag 16–19 är full.

@@ -28,7 +28,7 @@ import {
 
 /** Vikter för nivå 3 (träningsblock) och nivå 4 (övriga önskemål). */
 export const SW = {
-  switch: 8, // könsbyte mellan angränsande pass i samma halva (× ålder)
+  switch: 8, // brutet block: flick- och pojklag direkt efter varandra i samma halva (× ålder)
   block: 4, // samma kön, närliggande årskurs, direkt efter varandra (× ålder × närhet)
   gap: 0.5, // faktor när det är en lucka mellan passen
   parallel: 2, // samma kön samtidigt på andra halvan (× ålder × närhet)
@@ -209,7 +209,7 @@ function lanes(halls, items) {
  * Mätvärden för huvuddag och träningsblock.
  * - mainDayViolations: lagpass (policy och extra) på fel huvuddag. policyMainDayViolations: bara policypass.
  * - mainDayViolationsByGroup: { [gruppId]: antal }.
- * - genderSwitches: antal könsbyten mellan tidsmässigt angränsande lagpass samma dag/hall/halva
+ * - genderSwitches: antal brutna block: flick- och pojklag direkt efter varandra samma dag/hall/halva
  *   (helplan räknas som båda halvorna, lag med kön X hoppas över).
  * - perDay[hall][dag]: { mainDayViolations, genderSwitches, lanes: { A|B|full: ['16:00–17:00 F14', ...] } }.
  */

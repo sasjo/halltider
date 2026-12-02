@@ -49,3 +49,43 @@ describe('egna dialoger i stället för webbläsarens', () => {
     await expect(p).resolves.toBe('Överens');
   });
 });
+
+describe('formDialog', () => {
+  const fields = [
+    { key: 'name', label: 'Namn', type: 'text', required: true },
+    { key: 'gender', label: 'Kön', type: 'radio', required: true, options: [['F', 'Flickor'], ['P', 'Pojkar'], ['X', 'Mix']] },
+    { key: 'years', label: 'Födelseår', type: 'text' },
+  ];
+
+  it('ger ifyllda värden', async () => {
+    const { formDialog } = await import('../src/ui/dialog.js');
+    const p = formDialog({ title: 'Lägg till lag', fields });
+    dialog().querySelector('input[name="name"]').value = 'F21';
+    dialog().querySelector('input[name="gender"][value="F"]').checked = true;
+    dialog().querySelector('input[name="years"]').value = '2021';
+    click('[data-ok]');
+    await expect(p).resolves.toEqual({ name: 'F21', gender: 'F', years: '2021' });
+  });
+
+  it('obligatoriskt val saknas: dialogen stannar öppen och visar fel', async () => {
+    const { formDialog } = await import('../src/ui/dialog.js');
+    const p = formDialog({ title: 'Lägg till lag', fields });
+    dialog().querySelector('input[name="name"]').value = 'F21';
+    click('[data-ok]');
+    expect(dialog()).not.toBeNull();
+    expect(dialog().querySelector('.modal-error').textContent).toMatch(/Kön/);
+    click('[data-cancel]');
+    await expect(p).resolves.toBeNull();
+  });
+
+  it('egen validering stoppar OK', async () => {
+    const { formDialog } = await import('../src/ui/dialog.js');
+    const p = formDialog({ title: 'x', fields: [fields[0]], validate: (v) => (v.name === 'dubblett' ? 'Namnet finns redan' : null) });
+    dialog().querySelector('input[name="name"]').value = 'dubblett';
+    click('[data-ok]');
+    expect(dialog().querySelector('.modal-error').textContent).toBe('Namnet finns redan');
+    dialog().querySelector('input[name="name"]').value = 'ny';
+    click('[data-ok]');
+    await expect(p).resolves.toEqual({ name: 'ny' });
+  });
+});

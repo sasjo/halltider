@@ -1,5 +1,8 @@
 import { h } from './dom.js';
-import { confirmDialog, promptDialog } from './dialog.js';
+import { confirmDialog, formDialog } from './dialog.js';
+
+// Kön: värde i datan, kort etikett i tabellen, lång etikett i formuläret.
+const GENDERS = [['F', 'F', 'Flickor'], ['P', 'P', 'Pojkar'], ['X', 'Mix', 'Mix']];
 import { groupOf, compareTeams, teamIdFromName } from '../core/model.js';
 import { parseBirthYears, formatBirthYears, parseOptionalInt } from './fields.js';
 
@@ -23,7 +26,7 @@ function groupHeading(state, team) {
 
 const COLUMNS = [
   ['Namn', 'Lagets namn'],
-  ['Kön', 'F = flickor, P = pojkar, X = blandat'],
+  ['Kön', 'F = flickor, P = pojkar, Mix = blandat lag'],
   ['Födelseår', 'Lagets födelseår, t.ex. 2012, 2013'],
   ['Åldersgrupp', 'Räknas ut från födelseår, eller välj en grupp manuellt'],
   ['Trupp', 'Antal spelare i truppen'],
@@ -82,9 +85,9 @@ function teamRow(ctx, team) {
     h('td', {}, h('select', {
       value: team.gender ?? 'X',
       onchange: (e) => { team.gender = e.target.value; ctx.touch({ render: true }); },
-    }, ['F', 'P', 'X'].map((g) => h('option', { value: g, selected: team.gender === g }, g)))),
+    }, GENDERS.map(([g, short]) => h('option', { value: g, selected: team.gender === g }, short)))),
     h('td', {}, h('input', {
-      type: 'text', class: 'years', value: formatBirthYears(team.birthYears), placeholder: '2012, 2013',
+      type: 'text', class: 'years', value: formatBirthYears(team.birthYears), placeholder: 'T.ex. 2015',
       onchange: (e) => {
         team.birthYears = parseBirthYears(e.target.value);
         ctx.touch({ render: true });
@@ -135,10 +138,32 @@ export function renderTeams(ctx) {
     h('button', {
       class: 'primary',
       onclick: async () => {
-        const name = (await promptDialog('Lagets namn, t.ex. F15 eller P11/12:', { title: 'Lägg till lag', okLabel: 'Lägg till' }))?.trim();
-        if (!name) return;
-        const id = teamIdFromName(name, state.teams.map((t) => t.id));
-        state.teams.push({ id, name, gender: 'X', birthYears: [state.seasonStartYear - 10], squadSize: null });
+        const v = await formDialog({
+          title: 'Lägg till lag',
+          okLabel: 'Lägg till',
+          fields: [
+            { key: 'name', label: 'Namn', type: 'text', required: true, placeholder: 'T.ex. F15 eller P11/12' },
+            { key: 'gender', label: 'Kön', type: 'radio', required: true, options: GENDERS.map(([g, , long]) => [g, long]) },
+            { key: 'birthYears', label: 'Födelseår', type: 'text', placeholder: 'T.ex. 2015', hint: 'Flera år för sammanslaget lag, t.ex. 2011, 2012.' },
+            {
+              key: 'group', label: 'Åldersgrupp', type: 'select',
+              options: [['', 'Automatisk (från födelseår)'], ...state.policy.groups.map((g) => [g.id, g.name])],
+              hint: 'Välj bara om laget saknar födelseår, t.ex. ett damlag.',
+            },
+          ],
+          validate: (x) => {
+            if (state.teams.some((t) => (t.name ?? '').toLowerCase() === x.name.toLowerCase())) return `Det finns redan ett lag som heter ${x.name}.`;
+            if (parseBirthYears(x.birthYears).length === 0 && !x.group) return 'Ange födelseår eller välj åldersgrupp.';
+            return null;
+          },
+        });
+        if (!v) return;
+        const team = {
+          id: teamIdFromName(v.name, state.teams.map((t) => t.id)),
+          name: v.name, gender: v.gender, birthYears: parseBirthYears(v.birthYears), squadSize: null,
+        };
+        if (v.group) team.group = v.group;
+        state.teams.push(team);
         ctx.touch({ render: true });
       },
     }, 'Lägg till lag'),

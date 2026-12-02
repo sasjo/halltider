@@ -114,10 +114,17 @@ table.report tr.status-extra td { background: #e0f2fe; }
 .modal-box { width: min(440px, 100%); background: #fff; border-radius: 10px; border-top: 4px solid #fde321; padding: 20px 22px 16px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25); }
 .modal-box h3 { margin: 0 0 8px; color: #08215c; }
 .modal-box p { margin: 0 0 12px; }
-.modal-box input { width: 100%; box-sizing: border-box; padding: 8px 10px; font-size: 15px; margin-bottom: 12px; }
+.modal-box input[type="text"] { width: 100%; box-sizing: border-box; padding: 8px 10px; font-size: 15px; margin-bottom: 12px; }
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Oanvänd halltid */
 .unused ul { margin: 4px 0 0; padding-left: 20px; }
 .inline-field { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 10px; }
 .group-cell select { width: 8.5em; }
+.modal-form { display: grid; gap: 12px; margin-bottom: 8px; }
+.modal-field { display: grid; gap: 4px; }
+.modal-label { font-weight: 600; font-size: 14px; }
+.modal-field input[type="text"], .modal-field select { width: 100%; box-sizing: border-box; padding: 7px 9px; font-size: 15px; margin: 0; }
+.modal-radios { display: flex; gap: 16px; }
+.modal-radios label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.modal-error { color: #b42318; background: #fef3f2; border-radius: 6px; padding: 6px 10px; margin: 0 0 10px; }
