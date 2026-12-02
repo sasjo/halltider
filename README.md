@@ -11,6 +11,21 @@ npm test         # alla tester
 npm run build    # statisk sajt i dist/
 ```
 
+## Publicera
+
+Appen är helt statisk och behöver ingen server eller container. `npm run build` ger en färdig sajt i `dist/` som kan läggas var som helst, även i en undermapp, eftersom sökvägarna är relativa (`base: './'` i `vite.config.js`). Den fungerar däremot inte om man öppnar `index.html` direkt från disken (file://).
+
+**GitHub Pages:** `.github/workflows/pages.yml` kör testerna, bygger och publicerar vid varje push till `main`.
+
+1. Skapa ett repo på GitHub och pusha (`git remote add origin …` och sedan `git push -u origin main`).
+2. Gå till Settings → Pages och välj Source: **GitHub Actions**.
+3. Appen hamnar på `https://<konto>.github.io/<repo>/`.
+
+Tänk på att:
+
+- arbetet sparas i varje användares webbläsare, så arbetsgruppen delar sitt arbete genom att exportera och importera JSON-filer.
+- policyutkastet blir läsbart för alla som har länken.
+
 ## Arbetsflöde
 
 1. **Lag** och **Hallar & tider**: lägg in säsongens lag (födelseår, truppstorlek, styrelsebeslut), hallarnas tillgängliga tider, matchtider och öppen verksamhet.
