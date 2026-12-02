@@ -32,7 +32,7 @@ test('the weekend rule', () => {
 
 test('main day per gender', () => {
   expect(policy.genderMainDays).toEqual({ F: ['mon'], P: ['tue'] });
-  expect(md).toContain('Flickor har **måndag** och pojkar **tisdag** som huvuddag');
+  expect(md).toContain('Flicklagen har **måndag** och pojklagen **tisdag** som huvuddag');
 });
 
 test('policy sessions take precedence over preferences', () => {

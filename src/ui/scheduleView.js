@@ -89,7 +89,7 @@ export function renderSchedule(ctx) {
       h('thead', {}, h('tr', {}, [
         ['#'],
         ['Saknade policypass', 'Policytider som inte fick plats'],
-        ['Fel huvuddag', 'Pass på måndag/tisdag som ligger på det andra könets huvuddag'],
+        ['Fel huvuddag', 'Flicklag på tisdag eller pojklag på måndag'],
         ['Brutna block', 'Antal gånger ett flicklag och ett pojklag tränar direkt efter varandra på samma planhalva'],
         ['Extratider'],
         ['Oplacerade', 'Öppen verksamhet som inte fick sin tid'],
