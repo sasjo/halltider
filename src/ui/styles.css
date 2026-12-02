@@ -87,6 +87,7 @@ table.report tr.status-extra td { background: #e0f2fe; }
 .markdown h2 { color: var(--navy); border-left: 5px solid var(--yellow); padding-left: 10px; margin-top: 1.6em; }
 .markdown h3 { color: var(--navy); }
 .markdown th { background: var(--navy); color: #fff; text-align: left; }
+.markdown td:first-child { white-space: nowrap; } /* age group, e.g. "Förskoleklass – åk 2", on one line */
 .markdown tbody tr:nth-child(even) td { background: #eef2fa; }
 .markdown a { color: var(--primary); }
 

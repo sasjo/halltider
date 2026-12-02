@@ -137,6 +137,10 @@ export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
   function table(tok) {
     ensure(24);
     y += 1;
+    // Keep the first column (e.g. "Förskoleklass – åk 2") on one line.
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    const firstColWidth = Math.max(...tok.rows.map((r) => doc.getTextWidth(inlineText(r[0])))) + 6.5;
     autoTable(doc, {
       startY: y,
       head: [tok.header.map((c) => inlineText(c))],
@@ -146,6 +150,7 @@ export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
       styles: { font: 'helvetica', fontSize: 9, cellPadding: { top: 2.6, bottom: 2.6, left: 3, right: 3 }, textColor: INK, valign: 'middle' },
       headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: ZEBRA },
+      columnStyles: { 0: { minCellWidth: firstColWidth } },
       rowPageBreak: 'avoid',
     });
     y = doc.lastAutoTable.finalY + 6;
