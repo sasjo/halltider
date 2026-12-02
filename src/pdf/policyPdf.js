@@ -8,6 +8,7 @@ const FOOT = 18; // bottom margin (room for the footer)
 const NAVY = [8, 33, 92];
 const YELLOW = [253, 227, 33];
 const INK = [34, 40, 56];
+const MUTED = [75, 85, 99]; // explanatory notes under a table
 const ZEBRA = [238, 242, 250];
 const HEADING = { 1: [20, 9], 2: [14, 7], 3: [11.5, 4] };
 
@@ -20,21 +21,25 @@ function plain(s) {
     .trim();
 }
 
+// Line break from <br> in the markdown; kept as a marker until we know if the text is a table cell.
+const BR = '\u0001';
+
 // Inline tokens to plain text. Escape tokens (\*) give literal characters.
 function rawInline(t) {
   switch (t.type) {
-    case 'br': return ' ';
+    case 'br': return BR;
     case 'escape': return t.text ?? '';
     case 'codespan': return t.text ?? '';
-    case 'html': return /^<br\s*\/?>$/i.test(t.raw ?? '') ? ' ' : '';
+    case 'html': return /^<br\s*\/?>$/i.test(t.raw ?? '') ? BR : '';
     default:
       if (t.tokens && t.tokens.length) return t.tokens.map(rawInline).join('');
       return t.text ?? t.raw ?? '';
   }
 }
-function inlineText(tok) {
-  if (tok.tokens && tok.tokens.length) return plain(tok.tokens.map(rawInline).join(''));
-  return plain(tok.text ?? tok.raw);
+/** Plain text of a token. `breaks`: keep <br> as a newline (table cells), otherwise a space. */
+function inlineText(tok, { breaks = false } = {}) {
+  const text = tok.tokens && tok.tokens.length ? plain(tok.tokens.map(rawInline).join('')) : plain(tok.text ?? tok.raw);
+  return text.replace(new RegExp(` ?${BR} ?`, 'g'), breaks ? '\n' : ' ');
 }
 
 /**
@@ -47,10 +52,13 @@ export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
   const textW = W - 2 * M;
   let y = M;
 
+  // Inside <div class="table-notes">: explanatory text under a table, drawn smaller and grey.
+  let note = false;
+  const bodySize = () => (note ? 8.5 : 10);
   const ensure = (h) => { if (y + h > H - FOOT) { doc.addPage(); y = M; } };
-  const ink = () => doc.setTextColor(...INK);
+  const ink = () => doc.setTextColor(...(note ? MUTED : INK));
 
-  function paragraph(text, { x = M, size = 10, style = 'normal', gap = 2.5, width = textW - (x - M), color = INK } = {}) {
+  function paragraph(text, { x = M, size = bodySize(), style = 'normal', gap = note ? 1.8 : 2.5, width = textW - (x - M), color = note ? MUTED : INK } = {}) {
     doc.setFont('helvetica', style);
     doc.setFontSize(size);
     doc.setTextColor(...color);
@@ -114,12 +122,13 @@ export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
         const t = inlineText(child);
         if (!t) continue;
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(10);
+        doc.setFontSize(bodySize());
         ink();
         const lines = doc.splitTextToSize(t, textW - (x0 - M) - 7);
         lines.forEach((l, li) => {
-          ensure(4.6);
-          y += 4.6;
+          const lh = bodySize() * 0.46;
+          ensure(lh);
+          y += lh;
           if (firstChild && li === 0) {
             if (tok.ordered) { doc.setFont('helvetica', 'bold'); doc.setTextColor(...NAVY); }
             doc.text(marker, x0, y);
@@ -137,20 +146,21 @@ export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
   function table(tok) {
     ensure(24);
     y += 1;
-    // Keep the first column (e.g. "Förskoleklass – åk 2") on one line.
+    // The first two columns (age group, sessions per week) only break where the markdown has <br>.
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    const firstColWidth = Math.max(...tok.rows.map((r) => doc.getTextWidth(inlineText(r[0])))) + 6.5;
+    const body = tok.rows.map((r) => r.map((c) => inlineText(c, { breaks: true })));
+    const colWidth = (i) => Math.max(...body.map((r) => Math.max(...r[i].split('\n').map((l) => doc.getTextWidth(l))))) + 6.5;
     autoTable(doc, {
       startY: y,
       head: [tok.header.map((c) => inlineText(c))],
-      body: tok.rows.map((r) => r.map((c) => inlineText(c))),
+      body,
       margin: { left: M, right: M, bottom: FOOT },
       theme: 'plain',
       styles: { font: 'helvetica', fontSize: 9, cellPadding: { top: 2.6, bottom: 2.6, left: 3, right: 3 }, textColor: INK, valign: 'middle' },
       headStyles: { fillColor: NAVY, textColor: [255, 255, 255], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: ZEBRA },
-      columnStyles: { 0: { minCellWidth: firstColWidth } },
+      columnStyles: { 0: { minCellWidth: colWidth(0) }, 1: { minCellWidth: colWidth(1) } },
       rowPageBreak: 'avoid',
     });
     y = doc.lastAutoTable.finalY + 6;
@@ -165,6 +175,10 @@ export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
         case 'table': table(tok); break;
         case 'blockquote': render(tok.tokens); break;
         case 'hr': y += 3; break;
+        case 'html':
+          if (/class="table-notes"/.test(tok.raw)) note = true;
+          else if (note && /<\/div>/.test(tok.raw)) { note = false; ink(); y += 2; }
+          break;
         case 'code': paragraph(tok.text, { size: 9 }); break;
         case 'text': paragraph(inlineText(tok)); break;
         default: break;

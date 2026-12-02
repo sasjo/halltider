@@ -87,9 +87,14 @@ table.report tr.status-extra td { background: #e0f2fe; }
 .markdown h2 { color: var(--navy); border-left: 5px solid var(--yellow); padding-left: 10px; margin-top: 1.6em; }
 .markdown h3 { color: var(--navy); }
 .markdown th { background: var(--navy); color: #fff; text-align: left; }
-.markdown td:first-child { white-space: nowrap; } /* age group, e.g. "Förskoleklass – åk 2", on one line */
+/* Age group and sessions per week only break where the policy has <br>. */
+.markdown td:nth-child(-n+2) { white-space: nowrap; }
 .markdown tbody tr:nth-child(even) td { background: #eef2fa; }
 .markdown a { color: var(--primary); }
+/* Explanatory notes under a table in the policy */
+.markdown .table-notes { font-size: 12.5px; line-height: 1.45; color: #4b5563; margin: -4px 0 18px; }
+.markdown .table-notes p { margin: .35em 0; }
+.markdown .table-notes ul { margin: .2em 0 .5em; padding-left: 22px; }
 
 @media print {
   @page { size: A4; margin: 18mm 16mm; }
@@ -108,6 +113,7 @@ table.report tr.status-extra td { background: #e0f2fe; }
   .markdown thead { display: table-header-group; }
   .markdown th, .markdown td { padding: 3pt 6pt; }
   .markdown a { color: inherit; text-decoration: underline; }
+  .markdown .table-notes { font-size: 9.5pt; color: #374151; }
 }
 
 /* Custom dialogs (replace the browser's confirm/prompt). */

@@ -21,9 +21,11 @@
 | Åk 3 | 1 × 60 min | Sundis, halvplan | Tisdag 17–18 eller fredag 16–17 |
 | Åk 4–6 | 2 × 60 min | Sundis, halvplan | Före 19. En tid måndag eller tisdag, en tid fredag |
 | Åk 7 | 3 × 60 min | Sundis, halvplan | I första hand efter 19 |
-| Åk 8 | Minst 3 × 60 min, önskvärt 2 × 90 + 1 × 60 min | Sundis, halvplan | I första hand efter 19 |
-| Åk 9 | Minst 3 × 60 min, önskvärt 2 × 90 + 1 × 60 min | Sundis, varav 1 helplan* | I första hand efter 19. Helplan 21–22 vardag |
+| Åk 8 | Minst 3 × 60 min,<br>önskvärt 2 × 90 + 1 × 60 min | Sundis, halvplan | I första hand efter 19 |
+| Åk 9 | Minst 3 × 60 min,<br>önskvärt 2 × 90 + 1 × 60 min | Sundis, varav 1 helplan* | I första hand efter 19. Helplan 21–22 vardag |
 | Gymnasie/senior | 2 eller 3 × 60 min** | Sundis, varav 1 helplan* | Efter 19. Helplan 21–22 vardag eller söndag |
+
+<div class="table-notes">
 
 \* Helplan kräver minst 12 spelare i truppen. Ett lag med färre spelare får halvplan i stället.
 
@@ -37,6 +39,8 @@ Ett lag med 3 träningar behandlas som åk 9. Ett lag som bara vill ha 1 tränin
 Helplan är till för trupper som spelar helplan. En liten trupp som tränar på halvplan ska inte ha hela hallen till förfogande.
 
 "I första hand efter 19" betyder att laget får tid före 19 om det inte ryms efter 19, i första hand fredag 16–19. De yngsta lagen flyttas först.
+
+</div>
 
 **Sunderbyskolan** är till för förskoleklass – åk 2. Tider där för åk 3 och äldre är alltid extratider och räknas inte mot lagets policytider.
 

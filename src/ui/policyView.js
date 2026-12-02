@@ -10,7 +10,7 @@ export async function downloadPolicyPdf() {
 }
 
 export function renderPolicy(ctx) {
-    // The first heading (h1) is moved to the page header with the logo
+  // The first heading (h1) is moved to the page header with the logo
   const tokens = marked.lexer(policyMd);
   const h1 = tokens.find((t) => t.type === 'heading' && t.depth === 1);
   const rest = h1 ? tokens.filter((t) => t !== h1) : tokens;
