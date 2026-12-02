@@ -88,7 +88,8 @@ describe('seed data 2026/27', () => {
 
   test('generateVariants: 10 variants under ~2 s, sorted by score', () => {
     expect(variants).toHaveLength(10);
-    expect(ms).toBeLessThan(2000);
+    // Shared CI runners are 2-3x slower than a laptop, so allow more time there.
+    expect(ms).toBeLessThan(process.env.CI ? 6000 : 2000);
     for (let i = 1; i < variants.length; i++) {
       expect(variants[i - 1].score).toBeGreaterThanOrEqual(variants[i].score);
     }

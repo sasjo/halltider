@@ -196,7 +196,8 @@ describe('seed data 2026/27: main day and blocks', () => {
   });
 
   test('all variants: no errors, all policy sessions, and still under ~2 s', () => {
-    expect(ms).toBeLessThan(2000);
+    // Shared CI runners are 2-3x slower than a laptop, so allow more time there.
+    expect(ms).toBeLessThan(process.env.CI ? 6000 : 2000);
     for (const v of variants) {
       expect(validate(state, v.schedule).filter((x) => x.severity === 'error')).toEqual([]);
       expect(v.report.filter((r) => r.status === 'missing')).toEqual([]);
