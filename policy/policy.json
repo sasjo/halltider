@@ -4,7 +4,10 @@
   "fullCourtMinSquad": 12,
   "maxSessionsPerDay": 1,
   "weekendRule": {
-    "days": ["sat", "sun"],
+    "days": [
+      "sat",
+      "sun"
+    ],
     "noTrainingBefore": "19:00",
     "appliesToTeamsWithMaxSessions": 2
   },
@@ -13,112 +16,351 @@
     "maxInRowSmallTeams": 1,
     "maxInRowOtherTeams": 2
   },
+  "genderMainDays": {
+    "F": [
+      "mon"
+    ],
+    "P": [
+      "tue"
+    ]
+  },
   "groups": [
     {
       "id": "fsk-ak2",
       "name": "Förskoleklass – åk 2",
-      "grades": [0, 2],
+      "grades": [
+        0,
+        2
+      ],
       "hall": "sunderbyskolan",
       "sessions": 1,
       "minutes": 60,
       "court": "full",
-      "windows": [{ "days": ["mon", "tue", "wed", "thu", "fri"] }]
+      "windows": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri"
+          ]
+        }
+      ]
     },
     {
       "id": "ak3",
       "name": "Åk 3",
-      "grades": [3, 3],
+      "grades": [
+        3,
+        3
+      ],
       "hall": "sundis",
       "sessions": 1,
       "minutes": 60,
       "court": "half",
       "windows": [
-        { "days": ["tue"], "from": "17:00", "to": "18:00" },
-        { "days": ["fri"], "from": "16:00", "to": "17:00" }
+        {
+          "days": [
+            "tue"
+          ],
+          "from": "17:00",
+          "to": "18:00"
+        },
+        {
+          "days": [
+            "fri"
+          ],
+          "from": "16:00",
+          "to": "17:00"
+        }
       ],
       "sunderbyskolanExtra": true
     },
     {
       "id": "ak4-6",
       "name": "Åk 4–6",
-      "grades": [4, 6],
+      "grades": [
+        4,
+        6
+      ],
       "hall": "sundis",
       "sessions": 2,
       "minutes": 60,
       "court": "half",
       "sessionWindows": [
-        [{ "days": ["mon", "tue"], "to": "19:00" }],
-        [{ "days": ["fri"], "to": "19:00" }]
+        [
+          {
+            "days": [
+              "mon",
+              "tue"
+            ],
+            "to": "19:00"
+          }
+        ],
+        [
+          {
+            "days": [
+              "fri"
+            ],
+            "to": "19:00"
+          }
+        ]
       ],
       "sunderbyskolanExtra": true
     },
     {
       "id": "ak7",
       "name": "Åk 7",
-      "grades": [7, 7],
+      "grades": [
+        7,
+        7
+      ],
       "hall": "sundis",
       "sessions": 3,
       "minutes": 60,
       "court": "half",
-      "windows": [{ "days": ["mon", "tue", "wed", "thu", "fri", "sun"], "from": "19:00" }],
-      "fallbackWindows": [{ "days": ["fri"], "from": "16:00", "to": "19:00" }, { "days": ["mon", "tue", "wed", "thu"], "from": "16:00", "to": "19:00" }],
+      "windows": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ],
+          "from": "19:00"
+        }
+      ],
+      "fallbackWindows": [
+        {
+          "days": [
+            "fri"
+          ],
+          "from": "16:00",
+          "to": "19:00"
+        },
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu"
+          ],
+          "from": "16:00",
+          "to": "19:00"
+        }
+      ],
       "extraFullCourt": true
     },
     {
       "id": "ak8",
       "name": "Åk 8",
-      "grades": [8, 8],
+      "grades": [
+        8,
+        8
+      ],
       "hall": "sundis",
       "sessions": 3,
       "minutes": 60,
       "court": "half",
-      "windows": [{ "days": ["mon", "tue", "wed", "thu", "fri", "sun"], "from": "19:00" }],
-      "fallbackWindows": [{ "days": ["fri"], "from": "16:00", "to": "19:00" }, { "days": ["mon", "tue", "wed", "thu"], "from": "16:00", "to": "19:00" }],
-      "longSessions": { "count": 2, "minutes": 90 },
+      "windows": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ],
+          "from": "19:00"
+        }
+      ],
+      "fallbackWindows": [
+        {
+          "days": [
+            "fri"
+          ],
+          "from": "16:00",
+          "to": "19:00"
+        },
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu"
+          ],
+          "from": "16:00",
+          "to": "19:00"
+        }
+      ],
+      "longSessions": {
+        "count": 2,
+        "minutes": 90
+      },
       "extraFullCourt": true
     },
     {
       "id": "ak9",
       "name": "Åk 9",
-      "grades": [9, 9],
+      "grades": [
+        9,
+        9
+      ],
       "hall": "sundis",
       "sessions": 3,
       "minutes": 60,
       "court": "half",
-      "windows": [{ "days": ["mon", "tue", "wed", "thu", "fri", "sun"], "from": "19:00" }],
-      "fallbackWindows": [{ "days": ["fri"], "from": "16:00", "to": "19:00" }, { "days": ["mon", "tue", "wed", "thu"], "from": "16:00", "to": "19:00" }],
+      "windows": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ],
+          "from": "19:00"
+        }
+      ],
+      "fallbackWindows": [
+        {
+          "days": [
+            "fri"
+          ],
+          "from": "16:00",
+          "to": "19:00"
+        },
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu"
+          ],
+          "from": "16:00",
+          "to": "19:00"
+        }
+      ],
       "fullCourtSessions": 1,
       "fullCourtWindows": [
-        { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "21:00", "to": "22:00" },
-        { "days": ["mon", "tue", "wed", "thu", "fri"], "from": "20:00", "to": "21:00" }
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri"
+          ],
+          "from": "21:00",
+          "to": "22:00"
+        },
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri"
+          ],
+          "from": "20:00",
+          "to": "21:00"
+        }
       ],
-      "longSessions": { "count": 2, "minutes": 90 }
+      "longSessions": {
+        "count": 2,
+        "minutes": 90
+      }
     },
     {
       "id": "senior",
       "name": "Gymnasie/senior",
-      "grades": [10, 99],
+      "grades": [
+        10,
+        99
+      ],
       "hall": "sundis",
       "sessions": 2,
-      "sessionsOptions": [2, 3],
+      "sessionsOptions": [
+        2,
+        3
+      ],
       "minutes": 60,
       "court": "half",
-      "windows": [{ "days": ["mon", "tue", "wed", "thu", "fri", "sun"], "from": "19:00" }],
+      "windows": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ],
+          "from": "19:00"
+        }
+      ],
       "fullCourtSessions": 1,
       "fullCourtWindows": [
-        { "days": ["mon", "tue", "wed", "thu", "fri", "sun"], "from": "21:00", "to": "22:00" },
-        { "days": ["mon", "tue", "wed", "thu", "fri", "sun"], "from": "20:00", "to": "21:00" }
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ],
+          "from": "21:00",
+          "to": "22:00"
+        },
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ],
+          "from": "20:00",
+          "to": "21:00"
+        }
       ],
-      "longSessions": { "count": 2, "minutes": 90 }
+      "longSessions": {
+        "count": 2,
+        "minutes": 90
+      }
     }
   ],
   "extraOrder": [
-    { "group": "ak9" },
-    { "group": "ak8" },
-    { "group": "senior", "sessions": 3 },
-    { "group": "ak7" },
-    { "group": "senior", "sessions": 2 },
-    { "rest": "oldest-first" }
+    {
+      "group": "ak9"
+    },
+    {
+      "group": "ak8"
+    },
+    {
+      "group": "senior",
+      "sessions": 3
+    },
+    {
+      "group": "ak7"
+    },
+    {
+      "group": "senior",
+      "sessions": 2
+    },
+    {
+      "rest": "oldest-first"
+    }
   ],
-  "sunderbyskolanExtraOrder": ["ak3", "ak4-6"]
+  "sunderbyskolanExtraOrder": [
+    "ak3",
+    "ak4-6"
+  ]
 }

@@ -29,3 +29,12 @@ test('gymnasie/senior: 2 eller 3', () => {
 test('helgregeln', () => {
   expect(md).toContain(`på helger före kl. ${policy.weekendRule.noTrainingBefore.slice(0, 2)}`);
 });
+
+test('huvuddag per kön', () => {
+  expect(policy.genderMainDays).toEqual({ F: ['mon'], P: ['tue'] });
+  expect(md).toContain('Flickor har **måndag** och pojkar **tisdag** som huvuddag');
+});
+
+test('policytider går före önskemålen', () => {
+  expect(md).toContain('policytiderna går alltid först');
+});

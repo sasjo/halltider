@@ -64,10 +64,12 @@ Fördelningen görs i den här ordningen:
    2. Åk 8 och sedan åk 7 får en helplan.
    3. Laget får ytterligare pass.
 
-Önskemål som schemat försöker uppfylla men som inte är krav:
+### Önskemål
 
+Schemat ska också hålla ihop lagen enligt önskemålen nedan, men **policytiderna går alltid först**. Önskemålen används bara för att välja mellan scheman där alla lag redan får de tider de har rätt till. Inget lag får färre tider, eller tider utanför sin åldersgrupps tidsfönster, för att ett block ska hållas ihop.
+
+- **Huvuddag per kön.** Flickor har **måndag** och pojkar **tisdag** som huvuddag, så att schemat blir förutsägbart. Lag som har en tid måndag eller tisdag lägger den på sitt köns huvuddag. Övriga dagar delas. Huvuddagarna kan bytas inför en säsong.
 - **Träningsblock.** Lag av samma kön i närliggande åldrar tränar efter varandra samma dag. Det gör det lättare att samträna och förbereder för sammanslagningar, och det blir viktigare ju äldre lagen är. Exempel: måndag 20–21 flickor åk 7–8 halvplan, 21–22 flickor åk 9 helplan.
-- **Olika dagar för flickor och pojkar.** Flickor och pojkar har var sina huvuddagar, t.ex. flickor måndag och pojkar tisdag, så att schemat blir förutsägbart.
 - **Söndag kväll.** Söndagskvällens tider går i första hand till lag som redan har två tider på vardagar.
 - **Inte dagar i rad.**
   - Lag med 1–2 träningar per vecka tränar inte två dagar i rad.
