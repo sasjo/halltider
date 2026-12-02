@@ -33,7 +33,7 @@
         {
           "day": "sat",
           "from": "09:00",
-          "to": "20:00"
+          "to": "21:00"
         },
         {
           "day": "sun",
@@ -117,7 +117,7 @@
       "hall": "sundis",
       "day": "sat",
       "from": "10:00",
-      "to": "20:00",
+      "to": "21:00",
       "half": "full",
       "label": "Matchtid",
       "kind": "match"
