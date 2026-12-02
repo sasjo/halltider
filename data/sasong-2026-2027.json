@@ -1,0 +1,352 @@
+{
+  "app": "halltider",
+  "version": 1,
+  "season": "2026/2027",
+  "seasonStartYear": 2026,
+  "halls": [
+    {
+      "id": "sundis",
+      "name": "Sundis",
+      "halves": 2,
+      "slotMinutes": 30,
+      "availability": [
+        {
+          "day": "mon",
+          "from": "16:00",
+          "to": "22:00"
+        },
+        {
+          "day": "tue",
+          "from": "16:00",
+          "to": "22:00"
+        },
+        {
+          "day": "thu",
+          "from": "19:00",
+          "to": "22:00"
+        },
+        {
+          "day": "fri",
+          "from": "16:00",
+          "to": "22:00"
+        },
+        {
+          "day": "sat",
+          "from": "09:00",
+          "to": "20:00"
+        },
+        {
+          "day": "sun",
+          "from": "10:00",
+          "to": "16:00"
+        },
+        {
+          "day": "sun",
+          "from": "19:00",
+          "to": "22:00"
+        }
+      ]
+    },
+    {
+      "id": "sunderbyskolan",
+      "name": "Sunderbyskolan",
+      "halves": 1,
+      "slotMinutes": 30,
+      "availability": [
+        {
+          "day": "mon",
+          "from": "16:00",
+          "to": "17:00"
+        },
+        {
+          "day": "mon",
+          "from": "18:00",
+          "to": "20:00"
+        },
+        {
+          "day": "tue",
+          "from": "16:00",
+          "to": "20:00"
+        },
+        {
+          "day": "wed",
+          "from": "16:00",
+          "to": "17:00"
+        },
+        {
+          "day": "wed",
+          "from": "19:00",
+          "to": "20:00"
+        },
+        {
+          "day": "thu",
+          "from": "16:00",
+          "to": "20:00"
+        },
+        {
+          "day": "sun",
+          "from": "16:00",
+          "to": "20:00"
+        }
+      ]
+    }
+  ],
+  "lockedBookings": [
+    {
+      "id": "match-fri",
+      "hall": "sundis",
+      "day": "fri",
+      "from": "19:00",
+      "to": "22:00",
+      "half": "full",
+      "label": "Matchtid",
+      "kind": "match"
+    },
+    {
+      "id": "oppen-sat",
+      "hall": "sundis",
+      "day": "sat",
+      "from": "09:00",
+      "to": "10:00",
+      "half": "full",
+      "label": "BYN Öppen hall",
+      "kind": "open"
+    },
+    {
+      "id": "match-sat",
+      "hall": "sundis",
+      "day": "sat",
+      "from": "10:00",
+      "to": "20:00",
+      "half": "full",
+      "label": "Matchtid",
+      "kind": "match"
+    },
+    {
+      "id": "match-sun",
+      "hall": "sundis",
+      "day": "sun",
+      "from": "10:00",
+      "to": "16:00",
+      "half": "full",
+      "label": "Matchtid",
+      "kind": "match"
+    }
+  ],
+  "openActivities": [
+    {
+      "id": "oppen-sun",
+      "label": "BYN Öppen hall",
+      "hall": "sundis",
+      "day": "sun",
+      "from": "19:00",
+      "to": "20:00",
+      "half": "B"
+    },
+    {
+      "id": "motion-sun",
+      "label": "BYN Motion",
+      "hall": "sundis",
+      "day": "sun",
+      "from": "20:00",
+      "to": "22:00",
+      "half": "full"
+    }
+  ],
+  "teams": [
+    {
+      "id": "F20",
+      "name": "F20",
+      "gender": "F",
+      "birthYears": [
+        2020
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "P20",
+      "name": "P20",
+      "gender": "P",
+      "birthYears": [
+        2020
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "F19",
+      "name": "F19",
+      "gender": "F",
+      "birthYears": [
+        2019
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "P19",
+      "name": "P19",
+      "gender": "P",
+      "birthYears": [
+        2019
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "F18",
+      "name": "F18",
+      "gender": "F",
+      "birthYears": [
+        2018
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "P18",
+      "name": "P18",
+      "gender": "P",
+      "birthYears": [
+        2018
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "F17",
+      "name": "F17",
+      "gender": "F",
+      "birthYears": [
+        2017
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "P17",
+      "name": "P17",
+      "gender": "P",
+      "birthYears": [
+        2017
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "F16",
+      "name": "F16",
+      "gender": "F",
+      "birthYears": [
+        2016
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "F15",
+      "name": "F15",
+      "gender": "F",
+      "birthYears": [
+        2015
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "F14",
+      "name": "F14",
+      "gender": "F",
+      "birthYears": [
+        2014
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "P15/16",
+      "name": "P15/16",
+      "gender": "P",
+      "birthYears": [
+        2015,
+        2016
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "P14",
+      "name": "P14",
+      "gender": "P",
+      "birthYears": [
+        2014
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "F13",
+      "name": "F13",
+      "gender": "F",
+      "birthYears": [
+        2013
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "P13",
+      "name": "P13",
+      "gender": "P",
+      "birthYears": [
+        2013
+      ],
+      "squadSize": null
+    },
+    {
+      "id": "F11/12",
+      "name": "F11/12",
+      "gender": "F",
+      "birthYears": [
+        2011,
+        2012
+      ],
+      "squadSize": 12,
+      "note": "Truppstorlek är en platshållare – ange verkligt antal."
+    },
+    {
+      "id": "P11/12",
+      "name": "P11/12",
+      "gender": "P",
+      "birthYears": [
+        2011,
+        2012
+      ],
+      "squadSize": 12,
+      "note": "Truppstorlek är en platshållare – ange verkligt antal."
+    },
+    {
+      "id": "F10",
+      "name": "F10",
+      "gender": "F",
+      "birthYears": [
+        2010
+      ],
+      "squadSize": 12,
+      "sessions": 3,
+      "note": "Gymnasielag – antagit 3 träningar (styrelsebeslut). Truppstorlek är en platshållare – ange verkligt antal."
+    },
+    {
+      "id": "P09/10",
+      "name": "P09/10",
+      "gender": "P",
+      "birthYears": [
+        2009,
+        2010
+      ],
+      "squadSize": 12,
+      "sessions": 3,
+      "note": "Gymnasielag – antagit 3 träningar (styrelsebeslut). Truppstorlek är en platshållare – ange verkligt antal."
+    },
+    {
+      "id": "Damlaget",
+      "name": "Damlaget Div 2",
+      "gender": "F",
+      "birthYears": [],
+      "squadSize": 12,
+      "group": "senior",
+      "sessions": 2,
+      "note": "Truppstorlek är en platshållare – ange verkligt antal."
+    }
+  ],
+  "schedule": [],
+  "swaps": [],
+  "meta": {}
+}

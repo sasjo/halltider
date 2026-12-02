@@ -42,7 +42,13 @@
 - **Schema som PDF:** veckoraster per hall (A4 liggande) plus en tabell över lagen och hur de uppfyller policyn. Görs med jsPDF + autotable i webbläsaren.
 - **Policy som PDF:** `halltidspolicy.md` görs om till HTML och sedan till PDF.
 
-## Arbetsuppdelning (efter att frågorna är besvarade)
+## Manuella ändringar
+
+Man klickar för att flytta eller byta, utan dra-och-släpp. Ett klick på ett pass och ett klick på en annan ruta flyttar passet, och ligger det ett annat lag där byter de två lagen tid. Ändrade pass låses, så de ligger kvar när man genererar om. Byten loggas i `swaps`. Varningar visas direkt när en ändring bryter mot policyn. Dra-och-släpp kan läggas till senare.
+
+Se `kontrakt.md` för gränssnitten mellan modulerna.
+
+## Arbetsuppdelning
 
 | Del | Session | Modell |
 |---|---|---|

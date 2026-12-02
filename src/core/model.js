@@ -1,0 +1,139 @@
+// Datamodell för halltidsappen. Ren logik utan DOM.
+//
+// Tillstånd (det som sparas i JSON-filen och i localStorage):
+// {
+//   app: 'halltider', version: 1,
+//   season: '2026/2027', seasonStartYear: 2026,
+//   policy: { ...policy/policy.json },            // kan justeras per säsong
+//   halls: [{ id, name, halves: 1|2, slotMinutes, availability: [{ day, from, to }] }],
+//   lockedBookings: [{ id, hall, day, from, to, half, label, kind: 'match'|'open'|'other' }],
+//   openActivities: [{ id, label, hall, day, from, to, half }],   // öppen verksamhet, steg 5
+//   teams: [{ id, name, gender: 'F'|'P'|'X', birthYears: [], group?, squadSize: number|null,
+//             sessions?, declinedSessions?, declinesExtras?, wantsSunderbyskolanExtra?, note? }],
+//   schedule: [Entry], swaps: [{ id, a, b, note, at }], meta: {}
+// }
+//
+// Entry (ett pass i schemat):
+// { id, hall, day, from, to, half: 'A'|'B'|'full', teamId: string|null, label?,
+//   kind: 'policy'|'extra'|'open', locked: boolean, manual?: boolean }
+//
+// half: 'A' och 'B' är de två halvplanerna i en hall med halves: 2. 'full' är hela hallen.
+// I en hall med halves: 1 är alla pass 'full'.
+
+import defaultPolicy from '../../policy/policy.json';
+
+export const STATE_VERSION = 1;
+export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+export const DAY_NAMES = {
+  mon: 'Måndag', tue: 'Tisdag', wed: 'Onsdag', thu: 'Torsdag', fri: 'Fredag', sat: 'Lördag', sun: 'Söndag',
+};
+export const HALVES = ['A', 'B', 'full'];
+
+export function parseTime(s) {
+  const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(s);
+  if (!m) throw new Error(`Ogiltig tid: ${s}`);
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+export function formatTime(min) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/** Årskurs för laget säsongen som startar seasonStartYear. Sammanslagna lag räknas till äldsta årskullen. */
+export function gradeOf(team, seasonStartYear) {
+  if (!team.birthYears || team.birthYears.length === 0) return null;
+  return seasonStartYear - Math.min(...team.birthYears) - 6;
+}
+
+export function groupOf(team, policy, seasonStartYear) {
+  if (team.group) {
+    const g = policy.groups.find((x) => x.id === team.group);
+    if (!g) throw new Error(`Okänd åldersgrupp "${team.group}" för lag ${team.id}`);
+    return g;
+  }
+  const grade = gradeOf(team, seasonStartYear);
+  if (grade === null) throw new Error(`Lag ${team.id} saknar födelseår och åldersgrupp`);
+  const g = policy.groups.find((x) => grade >= x.grades[0] && grade <= x.grades[1]);
+  if (!g) throw new Error(`Ingen åldersgrupp passar lag ${team.id} (årskurs ${grade})`);
+  return g;
+}
+
+/** Antal policytider laget ska ha: styrelsens beslut eller policyns standard, minus avstådda tider. */
+export function requiredSessions(team, group) {
+  const base = team.sessions ?? group.sessions;
+  return Math.max(0, base - (team.declinedSessions ?? 0));
+}
+
+export function fullCourtEligible(team, group, policy) {
+  if (!group.fullCourtSessions) return false;
+  return typeof team.squadSize === 'number' && team.squadSize >= policy.fullCourtMinSquad;
+}
+
+export function createEmptyState(policy = defaultPolicy) {
+  return {
+    app: 'halltider',
+    version: STATE_VERSION,
+    season: '',
+    seasonStartYear: new Date().getFullYear(),
+    policy: structuredClone(policy),
+    halls: [],
+    lockedBookings: [],
+    openActivities: [],
+    teams: [],
+    schedule: [],
+    swaps: [],
+    meta: {},
+  };
+}
+
+/** Läser in ett tillstånd (t.ex. från importerad JSON), fyller i standardvärden och kontrollerar det. */
+export function normalizeState(raw) {
+  if (!raw || raw.version !== STATE_VERSION) {
+    throw new Error(`Filen har version ${raw?.version}, appen kan läsa version ${STATE_VERSION}`);
+  }
+  const s = { ...createEmptyState(raw.policy ?? defaultPolicy), ...structuredClone(raw) };
+  if (!s.policy) s.policy = structuredClone(defaultPolicy);
+  for (const key of ['halls', 'lockedBookings', 'openActivities', 'teams', 'schedule', 'swaps']) {
+    if (!Array.isArray(s[key])) s[key] = [];
+  }
+  if (!s.meta || typeof s.meta !== 'object') s.meta = {};
+
+  assertUniqueIds(s.teams, 'lag');
+  assertUniqueIds(s.halls, 'hall');
+  const hallIds = new Set(s.halls.map((h) => h.id));
+  const teamIds = new Set(s.teams.map((t) => t.id));
+
+  for (const h of s.halls) {
+    for (const a of h.availability ?? []) checkInterval(a, `hall ${h.id}`);
+  }
+  for (const list of ['lockedBookings', 'openActivities', 'schedule']) {
+    for (const b of s[list]) {
+      if (!hallIds.has(b.hall)) throw new Error(`Okänd hall "${b.hall}" i ${list}`);
+      checkInterval(b, `${list} ${b.id ?? ''}`);
+      if (b.half && !HALVES.includes(b.half)) throw new Error(`Ogiltig planhalva "${b.half}" i ${list}`);
+      if (list === 'schedule' && b.teamId && !teamIds.has(b.teamId)) {
+        throw new Error(`Okänt lag "${b.teamId}" i schemat`);
+      }
+    }
+  }
+  return s;
+}
+
+export function serializeState(state) {
+  return JSON.stringify(state, null, 2) + '\n';
+}
+
+function assertUniqueIds(list, what) {
+  const seen = new Set();
+  for (const x of list) {
+    if (seen.has(x.id)) throw new Error(`Dubblett: ${what} med id ${x.id}`);
+    seen.add(x.id);
+  }
+}
+
+function checkInterval(x, where) {
+  if (!DAYS.includes(x.day)) throw new Error(`Ogiltig dag "${x.day}" i ${where}`);
+  if (parseTime(x.from) >= parseTime(x.to)) throw new Error(`Starttid efter sluttid i ${where}`);
+}
