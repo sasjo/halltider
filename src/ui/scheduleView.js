@@ -165,7 +165,8 @@ function teamName(state, e) {
 function describeSwap(state, s) {
   const name = (id) => state.teams.find((x) => x.id === id)?.name ?? id;
   const when = s.at ? new Date(s.at).toLocaleString('sv-SE') : '';
-  return `${name(s.a)} ⇄ ${name(s.b)}${s.note ? ` – ${s.note}` : ''}${when ? ` (${when})` : ''}`;
+  const what = s.description ?? `${name(s.teamA ?? s.a)} ⇄ ${name(s.teamB ?? s.b)}`;
+  return `${what}${s.note ? ` – ${s.note}` : ''}${when ? ` (${when})` : ''}`;
 }
 
 function renderHallGrid(ctx, hall, byEntry, { onEntryClick, onCellClick }) {

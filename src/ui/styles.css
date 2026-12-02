@@ -39,7 +39,8 @@ table.form-table { border-collapse: collapse; margin-bottom: 8px; }
 .group-cell small { display: block; }
 .variants tr.chosen { background: #e8f0ff; }
 .bad { color: var(--danger); font-weight: 600; }
-.selbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 12px; margin: 8px 0; background: #fff7d6; border: 1px solid #e6c84f; border-radius: 6px; }
+/* Ligger fast i nederkant så att schemat inte flyttar sig när ett pass markeras. */
+.selbar { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 20; max-width: calc(100vw - 32px); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: #fff7d6; border: 1px solid #e6c84f; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18); }
 .schedule-layout { display: flex; gap: 20px; align-items: flex-start; margin-top: 12px; }
 .grids { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 .side { width: 340px; flex-shrink: 0; position: sticky; top: 8px; max-height: calc(100vh - 16px); overflow: auto; }
