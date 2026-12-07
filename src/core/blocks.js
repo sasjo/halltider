@@ -146,7 +146,7 @@ export function makeScorer(state) {
       if (isPolicyKind(e.kind) && g.fallbackWindows && e.hall === g.hall && !fitsAny(e.day, e.f, e.t, primaryWindows(g))) {
         v -= SW.fallback * m.weight;
       }
-      if (e.kind === 'extra') v += SW.extra;
+      if (e.kind === 'extra' || e.extraFullCourt) v += SW.extra;
       if (e.t - e.f > g.minutes) v += SW.extend;
     }
     const days = new Set(list.map((e) => e.day));

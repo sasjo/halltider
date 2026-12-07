@@ -498,6 +498,7 @@ describe('extra time', () => {
 
   test('a session moves to a free spot to become 90 minutes when it cannot grow where it is', () => {
     // Mon/Wed/Fri only have room for 60 minutes per half; Tue and Thu are free 19–21.
+    // A boys' team, so that Tuesday is its main day and the move costs no preference.
     const box = (day) => [
       { id: `${day}-a`, hall: 'sundis', day, from: '20:00', to: '21:00', half: 'A', label: 'Annan förening', kind: 'other' },
       { id: `${day}-b`, hall: 'sundis', day, from: '19:00', to: '20:00', half: 'B', label: 'Annan förening', kind: 'other' },
@@ -505,7 +506,7 @@ describe('extra time', () => {
     const s = mkState({
       halls: [sundis(every(['mon', 'tue', 'wed', 'thu', 'fri'], '19:00', '21:00'))],
       lockedBookings: ['mon', 'wed', 'fri'].flatMap(box),
-      teams: [team('A8', 8)],
+      teams: [team('A8', 8, { gender: 'P' })],
     });
     for (let seed = 1; seed <= 10; seed++) {
       const r = generate(s, { seed });
@@ -516,16 +517,16 @@ describe('extra time', () => {
     }
   });
 
-  test('seed data without the two oldest senior teams: both grade 9 teams get a 90-minute session', () => {
+  test('seed data without the two oldest senior teams: 90-minute sessions only after 19, and none missing', () => {
     // The evening then has about two hours of free half court, but split into 30- and 60-minute gaps.
-    // Before 19 is not used for this, so grade 9 (first in the extra time order) needs sessions moved.
+    // Moving sessions to fit 90 minutes there would break blocks, and blocks go first.
     const s = loadSeedState();
     s.teams = s.teams.filter((t) => !['P09/10', 'F10'].includes(t.id));
     const best = generateVariants(s, { count: 3 })[0];
     for (const id of ['F11/12', 'P11/12']) {
-      const long = policyEntries(best.schedule, id).filter((e) => mins(e) === 90);
-      expect(long.length, id).toBeGreaterThanOrEqual(1);
-      for (const e of long) expect(e.from >= '19:00', `${id} ${e.day} ${e.from}`).toBe(true);
+      for (const e of policyEntries(best.schedule, id).filter((x) => mins(x) === 90)) {
+        expect(e.from >= '19:00', `${id} ${e.day} ${e.from}`).toBe(true);
+      }
     }
     expect(best.report.filter((r) => r.status === 'missing')).toEqual([]);
   });
@@ -534,13 +535,12 @@ describe('extra time', () => {
     // Little free time: grade 7 would otherwise take, in round 1, the hour grade 9 needs for its second 90.
     const lock = (day, half, from, to) => ({ id: `${day}${half}`, hall: 'sundis', day, from, to, half, label: 'Annan förening', kind: 'other' });
     const s = mkState({
-      halls: [sundis(every(['mon', 'tue', 'thu', 'fri', 'sun'], '19:00', '21:00'))],
+      halls: [sundis(every(['tue', 'thu', 'fri', 'sun'], '19:00', '21:00'))],
       lockedBookings: [
-        lock('mon', 'A', '19:00', '21:00'), lock('tue', 'A', '20:30', '21:00'), lock('tue', 'B', '19:00', '21:00'),
-        lock('thu', 'A', '19:00', '19:30'), lock('thu', 'B', '20:30', '21:00'), lock('fri', 'A', '19:00', '21:00'),
-        lock('sun', 'A', '19:00', '21:00'), lock('sun', 'B', '19:00', '21:00'),
+        lock('tue', 'A', '19:00', '19:30'), lock('tue', 'B', '19:00', '21:00'),
+        lock('fri', 'A', '19:00', '21:00'), lock('sun', 'B', '19:00', '21:00'),
       ],
-      teams: [team('A9', 9), team('A7', 7)],
+      teams: [team('A9', 9), team('A7', 7, { gender: 'P' })],
     });
     for (let seed = 1; seed <= 12; seed++) {
       const r = generate(s, { seed });
@@ -559,7 +559,44 @@ describe('extra time', () => {
     const extended = base.map((x) => (x.id === 'A9monpolicy' ? { ...x, to: '20:30' } : x));
     const extraSession = [...base, at('A7', 'fri', '19:00', '20:00', 'B', 'extra')];
     expect(scoreSchedule(s, extended)).toBeGreaterThan(scoreSchedule(s, extraSession));
-    for (const w of ['block', 'fallback', 'sunday', 'consecutive']) expect(SW.extend, w).toBeLessThan(SW[w]);
+    for (const w of ['fallback', 'sunday', 'consecutive']) expect(SW.extend, w).toBeLessThan(SW[w]);
+  });
+
+  test('ranking: a block of nearby grades, even with a gap, beats a 90-minute extension that breaks it', () => {
+    // Weakest block that counts: two grades apart and 30 minutes between the sessions.
+    const s = mkState({ halls: [sundis(every(['mon'], '19:00', '22:00'))], teams: [team('A9', 9), team('A7', 7)] });
+    const at = (teamId, from, to, half) => ({ id: teamId, hall: 'sundis', day: 'mon', from, to, half, teamId, kind: 'policy', locked: false });
+    const block = [at('A7', '19:00', '20:00', 'A'), at('A9', '20:30', '21:30', 'A')];
+    const extendedApart = [at('A7', '19:00', '20:00', 'A'), at('A9', '20:30', '22:00', 'B')];
+    expect(scoreSchedule(s, block)).toBeGreaterThan(scoreSchedule(s, extendedApart));
+  });
+
+  test('ranking: an extra full court counts as extra time, also when an existing session was upgraded', () => {
+    const s = mkState({ halls: [sundis(every(['mon', 'tue', 'thu'], '19:00', '22:00'))], teams: [team('A8', 8)] });
+    const at = (day, half, extra = {}) => ({ id: day, hall: 'sundis', day, from: '19:00', to: '20:00', half, teamId: 'A8', kind: 'policy', locked: false, ...extra });
+    const half = [at('mon', 'A'), at('tue', 'A'), at('thu', 'A')];
+    const upgraded = [at('mon', 'full', { extraFullCourt: true }), at('tue', 'A'), at('thu', 'A')];
+    expect(scoreSchedule(s, upgraded) - scoreSchedule(s, half)).toBeCloseTo(SW.extra);
+  });
+
+  test('a session is not moved to the wrong main day to become 90 minutes', () => {
+    // Girls have Monday as main day. Mon and Thu only have room for 60 minutes per half; Tue and Fri are free.
+    const box = (day) => [
+      { id: `${day}-a`, hall: 'sundis', day, from: '20:00', to: '21:00', half: 'A', label: 'Annan förening', kind: 'other' },
+      { id: `${day}-b`, hall: 'sundis', day, from: '19:00', to: '20:00', half: 'B', label: 'Annan förening', kind: 'other' },
+    ];
+    const s = mkState({
+      halls: [sundis(every(['mon', 'tue', 'thu', 'fri'], '19:00', '21:00'))],
+      lockedBookings: ['mon', 'thu'].flatMap(box),
+      teams: [team('F9', 9, { gender: 'F' })],
+    });
+    // Without local search: Tuesday later gets an extra session anyway, and the local search may swap lengths with it.
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = generate(s, { seed, improve: false });
+      expect(policyEntries(r.schedule, 'F9')).toHaveLength(3);
+      // Only Friday can grow in place; moving the Monday or Thursday session to Tuesday would give a 90 there.
+      expect(teamEntries(r.schedule, 'F9').filter((e) => mins(e) === 90).map((e) => e.day), `seed ${seed}`).toEqual(['fri']);
+    }
   });
 
   test('no cap: teams get further sessions but the loop terminates and max 1/day applies', () => {

@@ -218,8 +218,11 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     return out;
   }
 
-    /** Local score for putting the team in slot c (higher = better). */
-  function localScore(tm, c) {
+    /**
+     * Local score for putting the team in slot c (higher = better). With `pack: false` only the preferences
+     * count (main day, blocks, consecutive days, Sunday), not how well the slot fills the hall.
+     */
+  function localScore(tm, c, { pack = true } = {}) {
     const hall = halls.get(c.hall);
     const hv = halvesOf(hall, c.half);
     let startTouch = (hall.availability ?? []).some((a) => a.day === c.day && parseTime(a.from) === c.f);
@@ -250,7 +253,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
       }
     }
     if (isMainDayViolation(mdInfo, tm.team.gender, c.day)) s -= W.mainDay;
-    s += W.pack * ((startTouch ? 1 : 0) + (endTouch ? 1 : 0));
+    if (pack) s += W.pack * ((startTouch ? 1 : 0) + (endTouch ? 1 : 0));
     if (breaksConsecutive(tm, c.day)) s -= W.consecutive * tm.weight;
     if (c.day === 'sun') {
       const weekdays = [...teamDaySet(tm.id)].filter((d) => WEEKDAYS.has(d)).length;
@@ -639,10 +642,15 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     return relocateLong(m, mine, ls);
   }
 
+  /** Preferences only, for checking that a move made for a 90-minute session costs no preference. */
+  const prefScore = (tm, c) => localScore(tm, c, { pack: false });
+  const PREF_EPS = 1e-9;
+
   /**
    * No session can grow where it is: move one of the team's 60-minute half-court policy sessions to a free
    * spot that fits the long length, within the windows it was placed under. A session in its primary window
-   * only moves within the primary window. The move must not add consecutive days.
+   * only moves within the primary window. Extra time never goes before the preferences, so the move must not
+   * make the team's preferences worse (main day, blocks, consecutive days, Sunday).
    */
   function relocateLong(m, mine, ls) {
     const g = m.group;
@@ -653,14 +661,16 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
       const tiers = inPrimary ? [e.tiers[0]] : e.tiers;
       const pos = { hall: e.hall, day: e.day, f: e.f, t: e.t, half: e.half };
       removeEntry(e);
+      // Scored with e removed, so the day it leaves does not count.
+      const before = prefScore(m, pos);
       const c = findSlot(m, tiers, modeFor(g, e.hall), ls.minutes, {
         hallId: e.hall,
-        filter: (x) => !breaksConsecutive(m, x.day),
+        filter: (x) => !breaksConsecutive(m, x.day) && prefScore(m, x) >= before - PREF_EPS,
       });
+      const v = c ? localScore(m, c) - localScore(m, pos) : 0;
       Object.assign(e, pos);
       addEntry(e);
       if (!c) continue;
-      const v = localScore(m, c) - localScore(m, pos);
       if (!best || v > best.v) best = { e, c, v };
     }
     if (best) {
@@ -680,7 +690,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   /**
    * Free time is often split into 30- and 60-minute gaps. Make room for a long session by moving one other
    * team's session to a free spot that is at least as good a time window for that team (never from after 19
-   * to before 19), without new consecutive days for it.
+   * to before 19), without new consecutive days for it. Neither team's preferences may get worse.
    */
   function relocateLongMovingOne(m, movable, ls) {
     const g = m.group;
@@ -688,9 +698,11 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
       const tiers = fitsAny(e.day, e.f, e.t, e.tiers[0]) ? [e.tiers[0]] : e.tiers;
       const pos = { hall: e.hall, day: e.day, f: e.f, t: e.t, half: e.half };
       removeEntry(e);
+      const before = prefScore(m, pos);
       const spots = tiers
         .flatMap((tier) => slotCandidates(m, tier, modeFor(g, e.hall), ls.minutes, { hallId: e.hall, allowBlockers: true }))
         .filter((x) => x.blockers.length === 1 && !x.blockers[0].ref.locked && !breaksConsecutive(m, x.day))
+        .filter((x) => prefScore(m, x) >= before - PREF_EPS)
         .map((x) => ({ x, v: localScore(m, x) + rng() * W.noise }))
         .sort((a, b) => b.v - a.v)
         .slice(0, EJECT_BRANCH * 2);
@@ -701,12 +713,14 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
         if (!bm || bTier === Infinity) continue;
         const bPos = { hall: b.hall, day: b.day, f: b.f, t: b.t, half: b.half };
         removeEntry(b);
+        const bBefore = prefScore(bm, bPos);
         Object.assign(e, { hall: x.hall, day: x.day, f: x.f, t: x.t, half: x.half });
         addEntry(e);
         const bc = findSlot(bm, b.tiers.slice(0, bTier + 1), b.half === 'full' ? 'full' : modeFor(bm.group, b.hall), bPos.t - bPos.f, {
           hallId: b.hall,
           passes: [false],
-          filter: (y) => longestRun(teamDaySet(bm.id, y.day)) <= Math.max(maxDaysInRow(policy, bm.required), longestRun(teamDaySet(bm.id))),
+          filter: (y) => longestRun(teamDaySet(bm.id, y.day)) <= Math.max(maxDaysInRow(policy, bm.required), longestRun(teamDaySet(bm.id)))
+            && prefScore(bm, y) >= bBefore - PREF_EPS,
         });
         if (bc) {
           Object.assign(b, { hall: bc.hall, day: bc.day, f: bc.f, t: bc.t, half: bc.half });
