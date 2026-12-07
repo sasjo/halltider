@@ -630,10 +630,96 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
         cands.push({ e, nf, nt, v: rng() });
       }
     }
-    if (!cands.length) return false;
-    const c = cands.sort((a, b) => b.v - a.v)[0];
-    updateEntry(c.e, { f: c.nf, t: c.nt });
-    return true;
+    if (cands.length) {
+      const c = cands.sort((a, b) => b.v - a.v)[0];
+      updateEntry(c.e, { f: c.nf, t: c.nt });
+      return true;
+    }
+    return relocateLong(m, mine, ls);
+  }
+
+  /**
+   * No session can grow where it is: move one of the team's 60-minute half-court policy sessions to a free
+   * spot that fits the long length, within the windows it was placed under. A session in its primary window
+   * only moves within the primary window. The move must not add consecutive days.
+   */
+  function relocateLong(m, mine, ls) {
+    const g = m.group;
+    const movable = mine.filter((e) => !e.locked && e.kind === 'policy' && e.t - e.f === g.minutes && e.half !== 'full' && e.tiers);
+    let best = null;
+    for (const e of movable) {
+      const inPrimary = fitsAny(e.day, e.f, e.t, e.tiers[0]);
+      const tiers = inPrimary ? [e.tiers[0]] : e.tiers;
+      const pos = { hall: e.hall, day: e.day, f: e.f, t: e.t, half: e.half };
+      removeEntry(e);
+      const c = findSlot(m, tiers, modeFor(g, e.hall), ls.minutes, {
+        hallId: e.hall,
+        filter: (x) => !breaksConsecutive(m, x.day),
+      });
+      Object.assign(e, pos);
+      addEntry(e);
+      if (!c) continue;
+      const v = localScore(m, c) - localScore(m, pos);
+      if (!best || v > best.v) best = { e, c, v };
+    }
+    if (best) {
+      const { e, c } = best;
+      updateEntry(e, { hall: c.hall, day: c.day, f: c.f, t: c.t, half: c.half });
+      return true;
+    }
+    return relocateLongMovingOne(m, movable, ls);
+  }
+
+  /** Index of the first tier the session fits in where it is now (Infinity if none). */
+  function tierOf(e) {
+    const i = e.tiers.findIndex((ws) => fitsAny(e.day, e.f, e.t, ws));
+    return i < 0 ? Infinity : i;
+  }
+
+  /**
+   * Free time is often split into 30- and 60-minute gaps. Make room for a long session by moving one other
+   * team's session to a free spot that is at least as good a time window for that team (never from after 19
+   * to before 19), without new consecutive days for it.
+   */
+  function relocateLongMovingOne(m, movable, ls) {
+    const g = m.group;
+    for (const e of movable) {
+      const tiers = fitsAny(e.day, e.f, e.t, e.tiers[0]) ? [e.tiers[0]] : e.tiers;
+      const pos = { hall: e.hall, day: e.day, f: e.f, t: e.t, half: e.half };
+      removeEntry(e);
+      const spots = tiers
+        .flatMap((tier) => slotCandidates(m, tier, modeFor(g, e.hall), ls.minutes, { hallId: e.hall, allowBlockers: true }))
+        .filter((x) => x.blockers.length === 1 && !x.blockers[0].ref.locked && !breaksConsecutive(m, x.day))
+        .map((x) => ({ x, v: localScore(m, x) + rng() * W.noise }))
+        .sort((a, b) => b.v - a.v)
+        .slice(0, EJECT_BRANCH * 2);
+      for (const { x } of spots) {
+        const b = x.blockers[0].ref;
+        const bm = meta.get(b.teamId);
+        const bTier = tierOf(b);
+        if (!bm || bTier === Infinity) continue;
+        const bPos = { hall: b.hall, day: b.day, f: b.f, t: b.t, half: b.half };
+        removeEntry(b);
+        Object.assign(e, { hall: x.hall, day: x.day, f: x.f, t: x.t, half: x.half });
+        addEntry(e);
+        const bc = findSlot(bm, b.tiers.slice(0, bTier + 1), b.half === 'full' ? 'full' : modeFor(bm.group, b.hall), bPos.t - bPos.f, {
+          hallId: b.hall,
+          passes: [false],
+          filter: (y) => longestRun(teamDaySet(bm.id, y.day)) <= Math.max(maxDaysInRow(policy, bm.required), longestRun(teamDaySet(bm.id))),
+        });
+        if (bc) {
+          Object.assign(b, { hall: bc.hall, day: bc.day, f: bc.f, t: bc.t, half: bc.half });
+          addEntry(b);
+          return true;
+        }
+        removeEntry(e);
+        Object.assign(b, bPos);
+        addEntry(b);
+      }
+      Object.assign(e, pos);
+      addEntry(e);
+    }
+    return false;
   }
 
   function tryExtraFullCourt(m) {

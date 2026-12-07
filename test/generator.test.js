@@ -495,6 +495,40 @@ describe('extra time', () => {
     expect(r.report.find((x) => x.teamId === 'A9').status).toBe('extra');
   });
 
+  test('a session moves to a free spot to become 90 minutes when it cannot grow where it is', () => {
+    // Mon/Wed/Fri only have room for 60 minutes per half; Tue and Thu are free 19–21.
+    const box = (day) => [
+      { id: `${day}-a`, hall: 'sundis', day, from: '20:00', to: '21:00', half: 'A', label: 'Annan förening', kind: 'other' },
+      { id: `${day}-b`, hall: 'sundis', day, from: '19:00', to: '20:00', half: 'B', label: 'Annan förening', kind: 'other' },
+    ];
+    const s = mkState({
+      halls: [sundis(every(['mon', 'tue', 'wed', 'thu', 'fri'], '19:00', '21:00'))],
+      lockedBookings: ['mon', 'wed', 'fri'].flatMap(box),
+      teams: [team('A8', 8)],
+    });
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = generate(s, { seed });
+      const es = policyEntries(r.schedule, 'A8');
+      expect(es).toHaveLength(3);
+      expect(es.filter((e) => mins(e) === 90).map((e) => e.day).sort()).toEqual(['thu', 'tue']);
+      expect(validate(s, r.schedule).filter((v) => v.severity === 'error')).toEqual([]);
+    }
+  });
+
+  test('seed data without the two oldest senior teams: both grade 9 teams get a 90-minute session', () => {
+    // The evening then has about two hours of free half court, but split into 30- and 60-minute gaps.
+    // Before 19 is not used for this, so grade 9 (first in the extra time order) needs sessions moved.
+    const s = loadSeedState();
+    s.teams = s.teams.filter((t) => !['P09/10', 'F10'].includes(t.id));
+    const best = generateVariants(s, { count: 3 })[0];
+    for (const id of ['F11/12', 'P11/12']) {
+      const long = policyEntries(best.schedule, id).filter((e) => mins(e) === 90);
+      expect(long.length, id).toBeGreaterThanOrEqual(1);
+      for (const e of long) expect(e.from >= '19:00', `${id} ${e.day} ${e.from}`).toBe(true);
+    }
+    expect(best.report.filter((r) => r.status === 'missing')).toEqual([]);
+  });
+
   test('no cap: teams get further sessions but the loop terminates and max 1/day applies', () => {
     const s = mkState({ halls: roomy, teams: [senior('S', { sessions: 1 }), team('A7', 7, { gender: 'P', sessions: 1 })] });
     const r = generate(s, { seed: 1 });
