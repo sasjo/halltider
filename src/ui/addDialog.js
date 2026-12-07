@@ -1,5 +1,5 @@
 import { formDialog } from './dialog.js';
-import { compareTeams, formatTime } from '../core/model.js';
+import { compareTeams, formatTime, DAY_NAMES } from '../core/model.js';
 import { canPlace } from './grid.js';
 
 export const ADD_LENGTHS = [30, 60, 90, 120];
@@ -38,7 +38,7 @@ export async function addSessionDialog(state, report, hall, day, half, minute) {
   ];
   const values = await formDialog({
     title: 'Lägg till pass',
-    message: `${hall.name}, ${from}`,
+    message: `${hall.name}, ${DAY_NAMES[day].toLowerCase()} ${from}`,
     fields,
     okLabel: 'Lägg till',
     validate: (v) => (canPlace(state, build(v), build(v))

@@ -29,6 +29,7 @@ describe('addSessionDialog', () => {
   it('has Swedish fields with defaults from the report and clicked half', async () => {
     const p = addSessionDialog(state, report, sundis, 'mon', 'B', 16 * 60);
     expect(dialog().textContent).toContain('Lägg till pass');
+    expect(dialog().textContent).toContain('Sundis, måndag 16:00');
     expect(dialog().querySelector('[name="teamId"]').value).toBe('b');
     expect(dialog().querySelector('[name="length"]').value).toBe('60');
     expect(dialog().querySelector('input[name="half"]:checked').value).toBe('B');
