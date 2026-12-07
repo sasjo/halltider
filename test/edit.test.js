@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import policy from '../policy/policy.json';
 import { createEmptyState, normalizeState } from '../src/core/model.js';
-import { moveEntry, swapEntries, removeEntry, addEntry, toggleLock } from '../src/core/edit.js';
+import { moveEntry, swapEntries, removeEntry, addEntry, toggleLock, resizeEntry, setEntryHalf } from '../src/core/edit.js';
 
 function mkState() {
   const s = createEmptyState(policy);
@@ -101,5 +101,37 @@ describe('removeEntry, addEntry, toggleLock', () => {
     expect(find(t, 'e1').locked).toBe(true);
     expect(find(s, 'e1').locked).toBe(false);
     expect(find(toggleLock(t, 'e1'), 'e1').locked).toBe(false);
+  });
+});
+
+describe('resizeEntry', () => {
+  test('changes the end time, keeps the start, locks and marks manual', () => {
+    const s = mkState();
+    const before = structuredClone(s);
+    const t = resizeEntry(s, 'e1', '21:00');
+    expect(find(t, 'e1')).toMatchObject({ from: '19:00', to: '21:00', locked: true, manual: true });
+    expect(s).toEqual(before);
+  });
+  test('throws if the end is not after the start', () => {
+    const s = mkState();
+    expect(() => resizeEntry(s, 'e1', '19:00')).toThrow();
+    expect(() => resizeEntry(s, 'e1', '18:30')).toThrow();
+    expect(() => resizeEntry(s, 'nope', '21:00')).toThrow();
+  });
+});
+
+describe('setEntryHalf', () => {
+  test('switches half, locks and marks manual', () => {
+    const s = mkState();
+    const t = setEntryHalf(s, 'e1', 'full');
+    expect(find(t, 'e1')).toMatchObject({ half: 'full', locked: true, manual: true });
+    expect(find(s, 'e1').half).toBe('A');
+    expect(find(setEntryHalf(t, 'e1', 'B'), 'e1').half).toBe('B');
+  });
+  test('stays full in a one-half hall and rejects invalid halves', () => {
+    let s = mkState();
+    s = moveEntry(s, 'e1', { hall: 'sunderbyskolan' });
+    expect(find(setEntryHalf(s, 'e1', 'A'), 'e1').half).toBe('full');
+    expect(() => setEntryHalf(s, 'e1', 'C')).toThrow();
   });
 });

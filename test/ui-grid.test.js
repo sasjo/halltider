@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  hallBounds, slotStarts, subColumns, hallDays, layoutBlock, isAvailable, targetFor, canPlace, headerRows, cellsOf,
+  hallBounds, slotStarts, subColumns, hallDays, layoutBlock, isAvailable, targetFor, canPlace, headerRows, cellsOf, canResize, resizeEndFor, canSetHalf, grabOffset, dropTarget,
 } from '../src/ui/grid.js';
 
 const sundis = {
@@ -77,5 +77,51 @@ describe('grid', () => {
     expect(canPlace(st, entry, t('tue', 'A', '17:00'))).toBe(false); // unavailable day
     const full = { ...entry, half: 'full' };
     expect(canPlace(st, full, t('mon', 'full', '18:00'))).toBe(false); // B occupied
+  });
+});
+
+describe('editing helpers', () => {
+  const e1 = { id: 'e1', hall: 'sundis', day: 'mon', from: '18:00', to: '19:00', half: 'A', teamId: 'x', kind: 'policy' };
+  const other = { id: 'e2', hall: 'sundis', day: 'mon', from: '19:00', to: '20:00', half: 'A', teamId: 'y', kind: 'policy' };
+  const onB = { id: 'e3', hall: 'sundis', day: 'mon', from: '18:30', to: '19:00', half: 'B', teamId: 'z', kind: 'policy' };
+
+  it('canResize: free, blocked, outside hours, too short', () => {
+    const st = mkState({ schedule: [e1, other] });
+    expect(canResize(st, e1, '18:30')).toBe(true);
+    expect(canResize(st, e1, '19:00')).toBe(true);
+    expect(canResize(st, e1, '19:30')).toBe(false); // collides with e2
+    expect(canResize(st, e1, '18:00')).toBe(false);
+    const late = { ...e1, from: '21:00', to: '22:00' };
+    expect(canResize(mkState({ schedule: [late] }), late, '22:30')).toBe(false);
+    expect(canResize(mkState({ schedule: [late] }), late, '21:30')).toBe(true);
+  });
+
+  it('resizeEndFor makes the hovered row the last one, at least one slot', () => {
+    expect(resizeEndFor(sundis, e1, 19 * 60)).toBe('19:30');
+    expect(resizeEndFor(sundis, e1, 18 * 60)).toBe('18:30');
+    expect(resizeEndFor(sundis, e1, 16 * 60)).toBe('18:30');
+  });
+
+  it('canSetHalf: needs the other half free for the whole session', () => {
+    expect(canSetHalf(mkState({ schedule: [e1] }), e1, 'full')).toBe(true);
+    expect(canSetHalf(mkState({ schedule: [e1] }), e1, 'B')).toBe(true);
+    expect(canSetHalf(mkState({ schedule: [e1] }), e1, 'A')).toBe(false); // already A
+    expect(canSetHalf(mkState({ schedule: [e1, onB] }), e1, 'full')).toBe(false);
+    expect(canSetHalf(mkState({ schedule: [e1, onB] }), e1, 'B')).toBe(false);
+    const sk = { id: 's', hall: 'skolan', day: 'tue', from: '18:00', to: '19:00', half: 'full' };
+    expect(canSetHalf(mkState({ schedule: [sk] }), sk, 'A')).toBe(false);
+  });
+
+  it('grabOffset snaps to slots and stays inside the session', () => {
+    expect(grabOffset(sundis, e1, 18 * 60)).toBe(0);
+    expect(grabOffset(sundis, e1, 18 * 60 + 30)).toBe(30);
+    expect(grabOffset(sundis, e1, 20 * 60)).toBe(30);
+    expect(grabOffset(sundis, e1, 17 * 60)).toBe(0);
+  });
+
+  it('dropTarget subtracts the grab offset', () => {
+    expect(dropTarget(sundis, e1, 'thu', 'B', 20 * 60 + 30, 30)).toEqual({ hall: 'sundis', day: 'thu', from: '20:00', half: 'B' });
+    const full = { ...e1, half: 'full' };
+    expect(dropTarget(sundis, full, 'thu', 'B', 20 * 60).half).toBe('full');
   });
 });

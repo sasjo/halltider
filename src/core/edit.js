@@ -43,6 +43,28 @@ export function moveEntry(state, entryId, { hall, day, from, half } = {}) {
   return s;
 }
 
+/** Changes the end time of a session (start is kept). The session becomes locked. */
+export function resizeEntry(state, entryId, to) {
+  const s = copy(state);
+  const e = findEntry(s, entryId);
+  if (parseTime(to) <= parseTime(e.from)) throw new Error('Sluttiden måste vara efter starttiden');
+  e.to = formatTime(parseTime(to));
+  e.locked = true;
+  e.manual = true;
+  return s;
+}
+
+/** Switches a session between half court ('A'/'B') and full court ('full'). The session becomes locked. */
+export function setEntryHalf(state, entryId, half) {
+  if (!['A', 'B', 'full'].includes(half)) throw new Error(`Ogiltig planhalva "${half}"`);
+  const s = copy(state);
+  const e = findEntry(s, entryId);
+  e.half = halfFor(s, e.hall, half);
+  e.locked = true;
+  e.manual = true;
+  return s;
+}
+
 function describe(state, e) {
   const team = state.teams.find((t) => t.id === e.teamId);
   const who = team?.name ?? e.label ?? e.teamId ?? '–';

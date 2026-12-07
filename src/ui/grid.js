@@ -116,6 +116,38 @@ export function canPlace(state, entry, target) {
   return true;
 }
 
+/** Can the session get the new end time `to` (same start, day, half)? */
+export function canResize(state, entry, to) {
+  if (parseTime(to) <= parseTime(entry.from)) return false;
+  return canPlace(state, { ...entry, to }, { hall: entry.hall, day: entry.day, from: entry.from, half: entry.half });
+}
+
+/** End time for a resize drag with the pointer over the cell starting at `minute`: that cell becomes the last row (at least one slot long). */
+export function resizeEndFor(hall, entry, minute) {
+  const slot = slotOf(hall);
+  return formatTime(Math.max(parseTime(entry.from) + slot, minute + slot));
+}
+
+/** Can a session in a two-half hall switch to `half`? Needs the whole time to be free on that half. */
+export function canSetHalf(state, entry, half) {
+  const hall = state.halls.find((x) => x.id === entry.hall);
+  if (!hall || hall.halves !== 2 || !['A', 'B', 'full'].includes(half) || entry.half === half) return false;
+  return canPlace(state, entry, { hall: entry.hall, day: entry.day, from: entry.from, half });
+}
+
+/** Minutes between the session start and the slot that was grabbed (snapped to slots and kept inside the session). */
+export function grabOffset(hall, entry, minute) {
+  const slot = slotOf(hall);
+  const dur = parseTime(entry.to) - parseTime(entry.from);
+  const raw = Math.floor((minute - parseTime(entry.from)) / slot) * slot;
+  return Math.max(0, Math.min(raw, Math.max(0, dur - slot)));
+}
+
+/** Target for dropping a dragged session on a cell, taking into account where the session was grabbed. */
+export function dropTarget(hall, entry, day, half, minute, offset = 0) {
+  return targetFor(hall, entry, day, half, minute - offset);
+}
+
 /** The grid's cells (one per subcolumn and row) with classification. */
 export function cellsOf(hall) {
   const cols = subColumns(hall);
