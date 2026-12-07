@@ -135,3 +135,15 @@ table.report tr.status-extra td { background: #e0f2fe; }
 .modal-radios { display: flex; gap: 16px; }
 .modal-radios label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .modal-error { color: #b42318; background: #fef3f2; border-radius: 6px; padding: 6px 10px; margin: 0 0 10px; }
+
+/* Editing in the grid: drag to move, drag the bottom edge to resize, click a free cell to add. */
+.cell:not(.unavail) { cursor: copy; }
+.cell.target { cursor: pointer; }
+.cell.drop-preview { background: #86efac; }
+.cell.drop-bad { background: #fecaca; outline: 1px solid #f87171; outline-offset: -1px; }
+.block.entry { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+.block.entry.dragging { pointer-events: none; z-index: 5; opacity: .85; cursor: grabbing; box-shadow: 0 4px 12px rgba(0,0,0,.35); }
+.block.entry.resize-bad { outline: 3px solid #dc2626; outline-offset: -1px; }
+.block.entry .resize-handle { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; background: linear-gradient(transparent, rgba(0,0,0,.25)); opacity: 0; }
+.block.entry:hover .resize-handle, .block.entry.selected .resize-handle { opacity: 1; }
+.selbar button:disabled { opacity: .5; cursor: not-allowed; }
