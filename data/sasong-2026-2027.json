@@ -151,7 +151,7 @@
       "hall": "sundis",
       "day": "sun",
       "from": "19:00",
-      "to": "20:00",
+      "to": "20:30",
       "half": "B"
     },
     {
@@ -159,7 +159,7 @@
       "label": "BYN Motion",
       "hall": "sundis",
       "day": "sun",
-      "from": "20:00",
+      "from": "20:30",
       "to": "22:00",
       "half": "full"
     }

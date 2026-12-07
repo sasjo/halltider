@@ -206,8 +206,8 @@ describe('seed data 2026/27', () => {
   test('open activities on Sunday evening stay at their time', () => {
     const open = best.schedule.filter((e) => e.kind === 'open');
     expect(open.map((e) => `${e.day} ${e.from}-${e.to} ${e.half}`).sort()).toEqual([
-      'sun 19:00-20:00 B',
-      'sun 20:00-22:00 full',
+      'sun 19:00-20:30 B',
+      'sun 20:30-22:00 full',
     ]);
   });
 
