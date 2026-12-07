@@ -8,7 +8,8 @@
 //     teams are moved to before 19 first ("preferably after 19").
 //  5. Open activities at their given time if it is free.
 //  (2b) Extra time in Sunderbyskolan for teams that confirmed (youngest first).
-//  6. Extra time in Sundis according to policy.extraOrder, one slot at a time, round by round.
+//  6. Extra time in Sundis according to policy.extraOrder, one slot at a time, round by round:
+//     first all 90-minute extensions, then extra full court and further sessions.
 //  7. Local search (src/core/blocks.js): unlocked sessions are moved and swapped between teams to keep
 //     teams together by gender (main day) and age (training blocks), without affecting any hard rule,
 //     any time window or the number of sessions.
@@ -759,6 +760,12 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     return true;
   }
 
+  // First all 90-minute extensions, round by round, so another team's extra session never takes their room.
+  for (let round = 0; round < 100; round++) {
+    let any = false;
+    for (const m of order) if (tryExtend(m)) any = true;
+    if (!any) break;
+  }
   for (let round = 0; round < 100; round++) {
     let any = false;
     for (const m of order) {

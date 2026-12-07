@@ -37,7 +37,8 @@ export const SW = {
   consecutive: 5, // consecutive days (tier 4)
   sunday: 3, // Sunday evening for teams that do not have two weekday sessions (tier 4)
   fallback: 2, // session before 19 for teams that should preferably have after 19 (tier 4)
-  extra: 0.5, // each extra time/extension (tier 4)
+  extra: 0.5, // each extra session or extra full court (tier 4)
+  extend: 1, // each extension to 90 min: before other extra time, after all preferences (tier 4)
 };
 
 const WEEKDAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri']);
@@ -146,7 +147,7 @@ export function makeScorer(state) {
         v -= SW.fallback * m.weight;
       }
       if (e.kind === 'extra') v += SW.extra;
-      if (e.t - e.f > g.minutes) v += SW.extra;
+      if (e.t - e.f > g.minutes) v += SW.extend;
     }
     const days = new Set(list.map((e) => e.day));
     const over = longestRun(days) - maxDaysInRow(policy, m.required);

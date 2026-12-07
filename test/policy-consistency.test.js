@@ -51,3 +51,8 @@ test('grade 3: Monday or Tuesday 17–18, or Friday 16–17', () => {
   ]);
   expect(row('Åk 3')).toContain('Måndag eller tisdag 17–18, eller fredag 16–17');
 });
+
+test('extra time: 90-minute extensions first, but after the preferences', () => {
+  expect(md).toContain('Alla lag som har rätt till 90 min får sina förlängningar innan något lag får helplan eller ytterligare pass.');
+  expect(md).toContain('Ett block hålls hellre ihop än att ett pass förlängs.');
+});

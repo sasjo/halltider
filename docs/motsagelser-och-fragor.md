@@ -46,6 +46,7 @@ Arbetsgruppen tog ställning 2026-12-02. Besluten är införda i `halltidspolicy
 | R10 | Byta tider (ny) | Lag får byta tider med varandra, men först efter att alla rundor och extratider delats ut. Hallansvarig meddelas. Byten ska inte bryta mot policyn och bör inte splittra block. |
 | R11 | Öppen verksamhet vs lag | Öppen hall och Motion behåller sina tider så länge alla lag får sina policytider. Styrelsen beslutar om de ska ge plats för extratider. |
 | R12 | Flicklag och pojklag i samma åldersklass | De turas om att välja först i rundorna: flicklaget säsonger som börjar ett udda år, pojklaget säsonger som börjar ett jämnt år. Ersätter lottningen i appen. Lagtabellen sorterar i samma ordning. |
+| R13 | 90 min mot block och extrapass (ny, december 2026) | Förlängningar till 90 min är extratid och går inte före önskemålen: ett block hålls hellre ihop än att ett pass förlängs. Bland extratiderna går 90 min först. Alla lag som har rätt till 90 min får sina förlängningar innan något lag får helplan eller ytterligare pass. |
 
 ## C. Kapacitet
 

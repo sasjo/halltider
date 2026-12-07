@@ -3,6 +3,7 @@ import policy from '../policy/policy.json';
 import seedData from '../data/sasong-2026-2027.json';
 import { normalizeState, createEmptyState, parseTime, groupOf } from '../src/core/model.js';
 import { generate, generateVariants, scoreSchedule } from '../src/core/generator.js';
+import { SW } from '../src/core/blocks.js';
 import { validate, teamReport } from '../src/core/validate.js';
 import { mulberry32 } from '../src/core/rng.js';
 
@@ -527,6 +528,38 @@ describe('extra time', () => {
       for (const e of long) expect(e.from >= '19:00', `${id} ${e.day} ${e.from}`).toBe(true);
     }
     expect(best.report.filter((r) => r.status === 'missing')).toEqual([]);
+  });
+
+  test('all 90-minute extensions are handed out before any team gets another extra session', () => {
+    // Little free time: grade 7 would otherwise take, in round 1, the hour grade 9 needs for its second 90.
+    const lock = (day, half, from, to) => ({ id: `${day}${half}`, hall: 'sundis', day, from, to, half, label: 'Annan förening', kind: 'other' });
+    const s = mkState({
+      halls: [sundis(every(['mon', 'tue', 'thu', 'fri', 'sun'], '19:00', '21:00'))],
+      lockedBookings: [
+        lock('mon', 'A', '19:00', '21:00'), lock('tue', 'A', '20:30', '21:00'), lock('tue', 'B', '19:00', '21:00'),
+        lock('thu', 'A', '19:00', '19:30'), lock('thu', 'B', '20:30', '21:00'), lock('fri', 'A', '19:00', '21:00'),
+        lock('sun', 'A', '19:00', '21:00'), lock('sun', 'B', '19:00', '21:00'),
+      ],
+      teams: [team('A9', 9), team('A7', 7)],
+    });
+    for (let seed = 1; seed <= 12; seed++) {
+      const r = generate(s, { seed });
+      expect(policyEntries(r.schedule, 'A9').filter((e) => mins(e) === 90), `seed ${seed}`).toHaveLength(2);
+      expect(r.report.filter((x) => x.status === 'missing')).toEqual([]);
+    }
+  });
+
+  test('ranking: a 90-minute extension weighs more than an extra session, but less than the preferences', () => {
+    const s = mkState({
+      halls: [sundis(every(['mon', 'tue', 'thu', 'fri'], '19:00', '21:00'))],
+      teams: [team('A9', 9), team('A7', 7)],
+    });
+    const at = (teamId, day, from, to, half, kind = 'policy') => ({ id: `${teamId}${day}${kind}`, hall: 'sundis', day, from, to, half, teamId, kind, locked: false });
+    const base = ['mon', 'tue', 'thu'].flatMap((d) => [at('A9', d, '19:00', '20:00', 'A'), at('A7', d, '19:00', '20:00', 'B')]);
+    const extended = base.map((x) => (x.id === 'A9monpolicy' ? { ...x, to: '20:30' } : x));
+    const extraSession = [...base, at('A7', 'fri', '19:00', '20:00', 'B', 'extra')];
+    expect(scoreSchedule(s, extended)).toBeGreaterThan(scoreSchedule(s, extraSession));
+    for (const w of ['block', 'fallback', 'sunday', 'consecutive']) expect(SW.extend, w).toBeLessThan(SW[w]);
   });
 
   test('no cap: teams get further sessions but the loop terminates and max 1/day applies', () => {
