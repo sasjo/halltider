@@ -18,7 +18,7 @@
 | Åldersgrupp | Träningar/vecka | Hall och plan | När |
 |---|---|---|---|
 | Förskoleklass – åk 2 | 1 × 60 min | Sunderbyskolan | Vardag |
-| Åk 3 | 1 × 60 min | Sundis, halvplan | Tisdag 17–18 eller fredag 16–17 |
+| Åk 3 | 1 × 60 min | Sundis, halvplan | Måndag eller tisdag 17–18, eller fredag 16–17 |
 | Åk 4–6 | 2 × 60 min | Sundis, halvplan | Före 19. En tid måndag eller tisdag, en tid fredag |
 | Åk 7 | 3 × 60 min | Sundis, halvplan | I första hand efter 19 |
 | Åk 8 | Minst 3 × 60 min,<br>önskvärt 2 × 90 + 1 × 60 min | Sundis, halvplan | I första hand efter 19 |

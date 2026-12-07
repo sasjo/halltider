@@ -43,3 +43,11 @@ test('girls and boys in the same grade take turns picking first', () => {
 test('policy sessions take precedence over preferences', () => {
   expect(md).toContain('policytiderna går alltid först');
 });
+
+test('grade 3: Monday or Tuesday 17–18, or Friday 16–17', () => {
+  expect(g('ak3').windows).toEqual([
+    { days: ['mon', 'tue'], from: '17:00', to: '18:00' },
+    { days: ['fri'], from: '16:00', to: '17:00' },
+  ]);
+  expect(row('Åk 3')).toContain('Måndag eller tisdag 17–18, eller fredag 16–17');
+});

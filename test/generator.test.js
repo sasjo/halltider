@@ -170,13 +170,13 @@ describe('seed data 2026/27', () => {
     }
   });
 
-  test('grade 3 only Tuesday 17–18 or Friday 16–17, half court', () => {
+  test('grade 3 only Monday/Tuesday 17–18 or Friday 16–17, half court', () => {
     for (const id of ['F17', 'P17']) {
       const es = policyEntries(best.schedule, id);
       expect(es).toHaveLength(1);
       const e = es[0];
       expect(['A', 'B']).toContain(e.half);
-      expect([`tue 17:00 18:00`, `fri 16:00 17:00`]).toContain(`${e.day} ${e.from} ${e.to}`);
+      expect([`mon 17:00 18:00`, `tue 17:00 18:00`, `fri 16:00 17:00`]).toContain(`${e.day} ${e.from} ${e.to}`);
     }
   });
 
@@ -292,14 +292,14 @@ describe('time windows and hard rules', () => {
     expect(r.report.find((x) => x.teamId === 'A9').status).toBe('missing');
   });
 
-  test('grade 3 never ends up outside Tue 17–18 / Fri 16–17 even if the hall is empty', () => {
+  test('grade 3 never ends up outside Mon/Tue 17–18 / Fri 16–17 even if the hall is empty', () => {
     const s = mkState({
       halls: [sundis(every(ALL_DAYS, '08:00', '22:00'))],
       teams: [team('T3', 3, { declinesExtras: true })],
     });
     for (let seed = 1; seed <= 20; seed++) {
       const [e] = generate(s, { seed }).schedule;
-      expect([`tue 17:00 18:00`, `fri 16:00 17:00`]).toContain(`${e.day} ${e.from} ${e.to}`);
+      expect([`mon 17:00 18:00`, `tue 17:00 18:00`, `fri 16:00 17:00`]).toContain(`${e.day} ${e.from} ${e.to}`);
     }
   });
 

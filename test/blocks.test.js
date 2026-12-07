@@ -154,6 +154,8 @@ describe('improveSchedule (local search)', () => {
   });
 });
 
+const policyDays = (schedule, id) => schedule.filter((e) => e.teamId === id && e.kind === 'policy').map((e) => e.day);
+
 describe('seed data 2026/27: main day and blocks', () => {
   let state;
   let variants;
@@ -176,12 +178,13 @@ describe('seed data 2026/27: main day and blocks', () => {
     expect(v.filter((x) => x.severity === 'warning').length).toBeLessThanOrEqual(BASELINE.warnings);
   });
 
-  test('middle school: 0 sessions on the wrong main day (girls Monday, boys Tuesday)', () => {
+  test('grades 3–6: at most one session on the wrong main day, and girls in grade 3 get Monday', () => {
+    // Mon/Tue 16–19 is full this season (upper-level teams fall back before 19), so either F17 (grade 3)
+    // or one middle-school girls' team has to train on Tuesday.
     const r = blockReport(state, best.schedule);
-    expect(r.mainDayViolationsByGroup['ak4-6'] ?? 0).toBe(0);
-    for (const id of ['F16', 'F15', 'F14']) {
-      expect(best.schedule.filter((e) => e.teamId === id && (e.day === 'mon' || e.day === 'tue')).map((e) => e.day)).toEqual(['mon']);
-    }
+    expect((r.mainDayViolationsByGroup.ak3 ?? 0) + (r.mainDayViolationsByGroup['ak4-6'] ?? 0)).toBeLessThanOrEqual(1);
+    expect(policyDays(best.schedule, 'F17')).toEqual(['mon']);
+    expect(policyDays(best.schedule, 'P17')).toEqual(['tue']);
     for (const id of ['P15/16', 'P14']) {
       expect(best.schedule.filter((e) => e.teamId === id && (e.day === 'mon' || e.day === 'tue')).map((e) => e.day)).toEqual(['tue']);
     }
@@ -190,7 +193,7 @@ describe('seed data 2026/27: main day and blocks', () => {
   test('clearly fewer sessions on the wrong main day and broken blocks than before the improvement', () => {
     const r = blockReport(state, best.schedule);
     // 11 → 7 and 12 → 7. Fewer than 7 on the wrong main day is only possible if open activities on Sunday evening
-    // are pushed out (tier 1); grade 3 F17 must be on Tuesday because Friday 16–19 is full.
+    // are pushed out (tier 1); Mon/Tue 16–19 is full, so one girls' team in grades 3–6 must train on Tuesday.
     expect(r.mainDayViolations).toBeLessThanOrEqual(BASELINE.mainDayViolations - 4);
     expect(r.genderSwitches).toBeLessThanOrEqual(BASELINE.genderSwitches - 4);
   });

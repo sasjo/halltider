@@ -8,7 +8,7 @@ Arbetsgruppen tog ställning 2026-12-02. Besluten är införda i `halltidspolicy
 | # | Motsägelse | Beslut |
 |---|---|---|
 | A1 | Helg 09–10 träning vs matchtid från 09:00 | Lördag 09–10 är Öppen hall som i dag, alternativt matchtid från 09:00 så att matcher kan börja tidigare än 10:30. Det bestäms inför varje säsong. |
-| A2 | Åk 3: tisdag, fredag eller helg? | Tisdag 17–18 eller fredag 16–17. Ingen helgtid för lag med 1–2 träningar, eftersom de ofta faller bort på grund av matcher och sammandrag. |
+| A2 | Åk 3: tisdag, fredag eller helg? | Måndag eller tisdag 17–18, eller fredag 16–17. Måndag kom till i december 2026 så att ett flicklag i åk 3 kan ligga på flicklagens huvuddag i block med åk 4–6. 17–18 i stället för 16–17 gör att åk 3 inte alltid får den tidigaste tiden. Ingen helgtid för lag med 1–2 träningar, eftersom de ofta faller bort på grund av matcher och sammandrag. |
 | A3–A5 | Mellanstadiet: tisdag räcker inte, söndag 19–20 krockar med "före 19" | En tid måndag eller tisdag och en tid fredag 16–19. Söndag stryks. |
 | A6 | Blockläggning per kön, krav eller önskemål? | Ett starkt önskemål som väger tyngre ju äldre lagen är. Syftet är samträning, förberedelse för sammanslagningar och ett förutsägbart schema. |
 | A7 | Trupp "> 12" eller "≥ 12" för helplan | Minst 12 spelare. |

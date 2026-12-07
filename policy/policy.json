@@ -66,6 +66,7 @@
       "windows": [
         {
           "days": [
+            "mon",
             "tue"
           ],
           "from": "17:00",
