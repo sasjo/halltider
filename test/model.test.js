@@ -134,6 +134,14 @@ describe('state (JSON file)', () => {
     expect(s.swaps).toEqual([]);
   });
 
+  test('a saved or imported state always gets the current policy, not its stored copy', () => {
+    const old = structuredClone(policy);
+    old.weekendRule.noTrainingBefore = '19:00';
+    old.groups.find((g) => g.id === 'ak3').windows = [{ days: ['tue'], from: '16:00', to: '17:00' }];
+    const s = normalizeState({ ...structuredClone(seed), policy: old });
+    expect(s.policy).toEqual(policy);
+  });
+
   test('wrong version is rejected', () => {
     expect(() => normalizeState({ version: 99 })).toThrow(/version/i);
   });

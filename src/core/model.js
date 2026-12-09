@@ -4,7 +4,7 @@
 // {
 //   app: 'halltider', version: 1,
 //   season: '2026/2027', seasonStartYear: 2026,
-//   policy: { ...policy/policy.json },            // can be adjusted per season
+//   policy: { ...policy/policy.json },            // copy of the app's policy; replaced by the current one on load
 //   halls: [{ id, name, halves: 1|2, slotMinutes, availability: [{ day, from, to }] }],
 //   lockedBookings: [{ id, hall, day, from, to, half, label, kind: 'match'|'open'|'other' }],
 //   openActivities: [{ id, label, hall, day, from, to, half }],   // open activities, step 5
@@ -99,8 +99,10 @@ export function normalizeState(raw) {
   if (!raw || raw.version !== STATE_VERSION) {
     throw new Error(`Filen har version ${raw?.version}, appen kan läsa version ${STATE_VERSION}`);
   }
-  const s = { ...createEmptyState(raw.policy ?? defaultPolicy), ...structuredClone(raw) };
-  if (!s.policy) s.policy = structuredClone(defaultPolicy);
+  const s = { ...createEmptyState(defaultPolicy), ...structuredClone(raw) };
+  // The policy is not edited in the app, so saved and imported states always follow the current policy
+  // (policy/policy.json, the same as docs/halltidspolicy.md), not the copy stored with them.
+  s.policy = structuredClone(defaultPolicy);
   for (const key of ['halls', 'lockedBookings', 'openActivities', 'teams', 'schedule', 'swaps']) {
     if (!Array.isArray(s[key])) s[key] = [];
   }
