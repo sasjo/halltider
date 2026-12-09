@@ -83,11 +83,14 @@ export function breaksWeekendRule(policy, trainings, day, from) {
   return trainings <= wr.appliesToTeamsWithMaxSessions && wr.days.includes(day) && from < before;
 }
 
-/** Number of the team's sessions (not extra sessions for very large groups) that overlap the group's earlyLimit window. */
+/**
+ * Number of the team's sessions (not extra sessions for very large groups) that overlap the group's earlyLimit
+ * window { from?, to, maxSessions } (without `from`: everything before `to`).
+ */
 export function earlyCount(group, entries) {
   const el = group?.earlyLimit;
   if (!el) return 0;
-  const lo = parseTime(el.from);
+  const lo = el.from ? parseTime(el.from) : 0;
   const hi = parseTime(el.to);
   return entries.filter((e) => e.hall === group.hall && !e.largeGroup && e.f < hi && lo < e.t).length;
 }
@@ -309,7 +312,8 @@ export function validate(state, schedule = state.schedule) {
         }
       }));
       if (n > g.earlyLimit.maxSessions) {
-        const span = `${Number(g.earlyLimit.from.slice(0, 2))}–${Number(g.earlyLimit.to.slice(0, 2))}`;
+        const hour = (x) => Number(x.slice(0, 2));
+        const span = g.earlyLimit.from ? `${hour(g.earlyLimit.from)}–${hour(g.earlyLimit.to)}` : `före ${hour(g.earlyLimit.to)}`;
         add('warning', 'early-limit', `${name} har ${n} pass ${span} (högst ${g.earlyLimit.maxSessions})`, { teamId: m.id });
       }
     }

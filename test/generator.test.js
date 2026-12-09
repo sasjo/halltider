@@ -365,6 +365,34 @@ describe('time windows and hard rules', () => {
     expect(validate(tight, r.schedule).map((v) => v.code)).not.toContain('outside-window');
   });
 
+  test('grade 7: at most one session before 18, so an older team takes the other early time', () => {
+    // Three evening sessions (Mon A/B, Tue A) for six sessions: three must be before 18.
+    const s = mkState({
+      halls: [sundis([...every(['mon', 'tue', 'thu', 'fri'], '16:00', '18:00'), ...every(['mon', 'tue'], '19:00', '20:00')])],
+      lockedBookings: [{ id: 'tueB', hall: 'sundis', day: 'tue', from: '19:00', to: '20:00', half: 'B', label: 'X', kind: 'other' }],
+      teams: [team('A9', 9, { declinesExtras: true }), team('A7', 7, { gender: 'P', declinesExtras: true })],
+    });
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = generate(s, { seed });
+      for (const id of ['A9', 'A7']) expect(policyEntries(r.schedule, id), `${id} seed ${seed}`).toHaveLength(3);
+      expect(policyEntries(r.schedule, 'A7').filter((e) => parseTime(e.from) < parseTime('18:00')).length, `seed ${seed}`).toBe(1);
+      expect(validate(s, r.schedule).map((v) => v.code)).not.toContain('early-limit');
+    }
+  });
+
+  test('the draw in Sundis picks late times before early ones within the allowed windows', () => {
+    const s = mkState({
+      halls: [sundis(every(['mon', 'tue', 'fri'], '16:00', '19:00'))],
+      teams: [team('M5', 5, { declinesExtras: true }), team('T3', 3, { gender: 'P', declinesExtras: true })],
+    });
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = generate(s, { seed, improve: false });
+      // Monday or Tuesday before 18, Friday before 19.
+      expect(policyEntries(r.schedule, 'M5').map((e) => e.from).sort(), `seed ${seed}`).toEqual(['17:00', '18:00']);
+      expect(policyEntries(r.schedule, 'T3').map((e) => e.from)).toEqual(['17:00']);
+    }
+  });
+
   test('upper level gets a time before 19 (Friday first) when the evening is full', () => {
     const s = mkState({
       halls: [sundis([...every(['mon', 'tue', 'fri'], '16:00', '19:00'), { day: 'thu', from: '19:00', to: '20:00' }])],
@@ -470,6 +498,19 @@ describe('Sunderbyskolan', () => {
       expect(es[0].hall).toBe('sunderbyskolan');
       expect(es[0].kind).toBe('policy');
       expect(es[0].day).not.toBe('sun');
+    }
+  });
+
+  test('the draw there fills the earliest times first, and the youngest get the earliest', () => {
+    const s = mkState({
+      halls: [sundis(every(['mon', 'tue', 'fri'], '16:00', '19:00')), schoolHall(every(['mon', 'tue'], '16:00', '19:00'))],
+      teams: [team('K2', 2), team('K0', 0, { gender: 'P' }), team('K1', 1), team('K2b', 2, { gender: 'P' })],
+    });
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = generate(s, { seed });
+      const at = (id) => teamEntries(r.schedule, id)[0].from;
+      expect([at('K0'), at('K1')], `seed ${seed}`).toEqual(['16:00', '16:00']);
+      expect([at('K2'), at('K2b')], `seed ${seed}`).toEqual(['17:00', '17:00']);
     }
   });
 

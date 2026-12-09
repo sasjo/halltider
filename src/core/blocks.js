@@ -358,7 +358,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     // movable sessions and their possible slots (static: window, hall hours, grid, weekend rule)
   const movable = [];
   for (const e of entries) {
-    if (e.locked || !e.teamId || !e.tiers || e.largeGroup || !(e.kind === 'policy' || e.kind === 'extra')) continue;
+    if (e.locked || !e.teamId || !e.tiers || e.largeGroup || e.fixedByDraw || !(e.kind === 'policy' || e.kind === 'extra')) continue;
     const m = meta.get(e.teamId);
     if (!m?.group) continue;
     const hall = halls.get(e.hall);

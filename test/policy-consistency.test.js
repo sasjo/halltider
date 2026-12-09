@@ -96,11 +96,35 @@ test('grades 7–9: preferably after 18, otherwise before 18 (Friday first)', ()
 
 test('grades 7–9: the generator tries after 19 first, since 18–19 is shared with grades 4–6', () => {
   for (const id of ['ak7', 'ak8', 'ak9']) expect(g(id).firstTryWindows, id).toEqual([{ days: g(id).windows[0].days, from: '19:00' }]);
-  expect(g('ak4-6').sessionWindows.flat().every((w) => w.to === '19:00')).toBe(true);
+  expect(g('ak4-6').sessionWindows[1]).toEqual([{ days: ['fri'], to: '19:00' }]);
+});
+
+test('grades 4–6: the Monday or Tuesday session before 18, the Friday session before 19', () => {
+  expect(g('ak4-6').sessionWindows[0]).toEqual([{ days: ['mon', 'tue'], to: '18:00' }]);
+  expect(row('Åk 4–6')).toContain('En tid måndag eller tisdag före 18, en tid fredag före 19. Högst en av tiderna 16–17');
 });
 
 test('Sunderbyskolan: preschool class–grade 2 first, then extra time oldest first, as in Sundis', () => {
   expect(policy.sunderbyskolanExtraOrder).toEqual(['ak4-6', 'ak3']);
   expect(md).toContain('Tider som blir över erbjuds mellanstadiet och åk 3, äldsta laget först, precis som i Sundis.');
   expect(md).not.toContain('de yngsta först. De delas bara ut');
+  expect(md).toContain('I lottningen fylls de tidigaste tiderna först, och de yngsta lagen får de tidigaste tiderna.');
+  expect(md).toContain('Tiderna i Sunderbyskolan kan sedan bytas manuellt.');
+});
+
+test('the draw in Sundis: late times before early ones', () => {
+  expect(md).toContain('Varje lag väljer sena tider före tidiga, inom sina tidsfönster.');
+});
+
+test('grade 7: at most one session before 18', () => {
+  expect(g('ak7').earlyLimit).toEqual({ to: '18:00', maxSessions: 1 });
+  expect(row('Åk 7')).toContain('I första hand efter 18. Högst en tid före 18');
+});
+
+test('waiving sessions: the board sets the sessions in Sundis from the team\'s total training per week', () => {
+  expect(md).toContain('Sektionsstyrelsen bestämmer hur många träningar ett lag har rätt till i Sundis utifrån hur många gånger laget totalt tränar per vecka.');
+});
+
+test('registration covers merged teams and several facilities', () => {
+  expect(md).toContain('om laget är sammanslaget med en annan klubb och om träningarna kommer att ske i flera anläggningar');
 });

@@ -148,6 +148,16 @@ describe('validate', () => {
     expect(codes(validate(s, goodSchedule()))).not.toContain('early-limit');
   });
 
+  test('grade 7: two sessions before 18 give a warning, one is fine', () => {
+    const s = mkState({});
+    const one = goodSchedule().map((x) => (x.teamId === 'A7' && x.day === 'thu' ? { ...x, from: '17:00', to: '18:00' } : x));
+    expect(codes(validate(s, one))).not.toContain('early-limit');
+    const two = one.map((x) => (x.teamId === 'A7' && x.day === 'tue' ? { ...x, from: '16:00', to: '17:00' } : x));
+    const v = validate(s, two).filter((x) => x.code === 'early-limit');
+    expect(v).toHaveLength(1);
+    expect(v[0].message).toBe('P13 har 2 pass före 18 (högst 1)');
+  });
+
   test('extra session for a very large group: weekend morning in Sundis gives no warning', () => {
     const s = mkState({});
     const sch = [...goodSchedule(), e('T3', 'sun', '09:00', '10:00', 'A', { kind: 'extra', largeGroup: true })];

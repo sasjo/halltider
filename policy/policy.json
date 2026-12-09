@@ -93,7 +93,7 @@
               "mon",
               "tue"
             ],
-            "to": "19:00"
+            "to": "18:00"
           }
         ],
         [
@@ -168,6 +168,10 @@
           "to": "18:00"
         }
       ],
+      "earlyLimit": {
+        "to": "18:00",
+        "maxSessions": 1
+      },
       "extraFullCourt": true
     },
     {

@@ -205,7 +205,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     const el = largeGroup ? null : tm.group.earlyLimit;
     const earlyFull = el && hallId === tm.group.hall
       && earlyCount(tm.group, entries.filter((e) => e.teamId === tm.id)) >= el.maxSessions;
-    const elFrom = earlyFull ? parseTime(el.from) : 0;
+    const elFrom = earlyFull && el.from ? parseTime(el.from) : 0;
     const elTo = earlyFull ? parseTime(el.to) : 0;
     const halves = hall.halves === 2 ? (mode === 'full' ? ['full'] : ['A', 'B']) : ['full'];
     const step = startStep(hall);
@@ -281,6 +281,10 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     return s;
   }
 
+  /**
+   * The draw: the day is chosen with the local score (main day, blocks, ...) and some randomness. On that day the
+   * team takes the latest time in the main hall and the earliest time in other halls (Sunderbyskolan).
+   */
   function choose(tm, cands) {
     let best = null;
     let bestV = -Infinity;
@@ -291,7 +295,11 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
         best = c;
       }
     }
-    return best;
+    if (!best) return null;
+    const dir = best.hall === mainHall ? 1 : -1;
+    let pick = best;
+    for (const c of cands) if (c.day === best.day && c.half === best.half && dir * c.f > dir * pick.f) pick = c;
+    return pick;
   }
 
   function commit(tm, c, kind, extra = {}) {
@@ -347,7 +355,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   function placeAfterLeavingEarly(tm, e, strictPasses, eject) {
     const el = tm.group.earlyLimit;
     if (!el) return null;
-    const lo = parseTime(el.from);
+    const lo = el.from ? parseTime(el.from) : 0;
     const hi = parseTime(el.to);
     const inEarly = (x) => x.f < hi && lo < x.t;
     const early = entries.filter((x) => x.teamId === tm.id && !x.locked && !x.largeGroup && x.kind === 'policy'
@@ -538,6 +546,39 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
 
   const secondary = active.filter((m) => m.group.hall !== mainHall);
   rounds(secondary);
+  for (const hallId of new Set(secondary.map((m) => m.group.hall))) youngestEarliest(hallId);
+
+  /**
+   * The draw outside the main hall: the earliest times were filled first (oldest team first if they do not
+   * suffice); now the youngest teams get the earliest of those times. Teams with one session there take part.
+   * The result is kept out of the local search (fixedByDraw); the times can be swapped manually afterwards.
+   */
+  function youngestEarliest(hallId) {
+    const es = entries.filter((e) => e.hall === hallId && e.kind === 'policy' && !e.locked && e.teamId && e.tiers);
+    const count = new Map();
+    for (const e of es) count.set(e.teamId, (count.get(e.teamId) ?? 0) + 1);
+    const list = es.filter((e) => count.get(e.teamId) === 1);
+    const slots = list.map((e) => ({ day: e.day, f: e.f, t: e.t, half: e.half, v: rng() }));
+    const order = list.map((e) => ({ e, m: meta.get(e.teamId) })).sort((a, b) => youngestFirst(a.m, b.m));
+    for (const e of list) removeEntry(e);
+    const free = [...slots];
+    const plan = [];
+    for (const { e, m } of order) {
+      const fits = free.filter((s) => s.t - s.f === e.t - e.f && fitsAny(s.day, s.f, s.t, e.tiers.flat())
+        && dayCount(m.id, s.day) < maxPerDay && !breaksWeekendRule(policy, m.required, s.day, s.f));
+      if (!fits.length) break;
+      const first = Math.min(...fits.map((s) => s.f));
+      const pick = fits
+        .filter((s) => s.f === first)
+        .sort((a, b) => Number(isMainDayViolation(mdInfo, m.team.gender, a.day)) - Number(isMainDayViolation(mdInfo, m.team.gender, b.day)) || a.v - b.v)[0];
+      free.splice(free.indexOf(pick), 1);
+      plan.push([e, pick]);
+    }
+    if (plan.length === list.length) {
+      for (const [e, s] of plan) Object.assign(e, { day: s.day, f: s.f, t: s.t, half: s.half, fixedByDraw: true });
+    }
+    for (const e of list) addEntry(e);
+  }
 
     // ---------- step 3: full court ----------
 
@@ -558,7 +599,8 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   rounds(main);
   freeReservedSlots();
 
-    // The youngest teams are moved to a fallback window first: swap an older team's fallback time for a younger team's regular time.
+    // The youngest teams are moved first: swap an older team's fallback time for a younger team's regular time, if the
+    // younger team may train then (in its own windows or its fallback windows).
   youngestMovedFirst();
 
   function youngestMovedFirst() {
@@ -578,13 +620,18 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
           if (p.hall !== f.hall || p.t - p.f !== f.t - f.f) return false;
           const Y = meta.get(p.teamId);
           const gy = Y.group;
-          if (Y.ageRank >= O.ageRank || !gy.fallbackWindows) return false;
+          if (Y.ageRank >= O.ageRank || gy.hall !== O.group.hall) return false;
           if (!fitsAny(p.day, p.f, p.t, primaryWindows(gy)) || !fitsAny(p.day, p.f, p.t, primaryWindows(O.group))) return false;
-          if (!fitsAny(f.day, f.f, f.t, [...primaryWindows(gy), ...gy.fallbackWindows])) return false;
+          // The younger team's session must still be within that session's own windows (e.g. Friday for grades 4–6).
+          if (!fitsAny(f.day, f.f, f.t, p.tiers?.flat() ?? [...primaryWindows(gy), ...(gy.fallbackWindows ?? [])])) return false;
           if (p.day !== f.day) {
             if (dayCount(O.id, p.day) >= maxPerDay || dayCount(Y.id, f.day) >= maxPerDay) return false;
           }
           if (breaksWeekendRule(policy, O.required, p.day, p.f) || breaksWeekendRule(policy, Y.required, f.day, f.f)) return false;
+          if (gy.earlyLimit) {
+            const after = [...entries.filter((x) => x.teamId === Y.id && x !== p), f];
+            if (earlyCount(gy, after) > gy.earlyLimit.maxSessions) return false;
+          }
           return true;
         });
         if (!options.length) continue;

@@ -97,22 +97,22 @@ describe('broken blocks (girls and boys teams directly after each other)', () =>
 });
 
 describe('improveSchedule (local search)', () => {
-  // Middle school: one session Mon/Tue before 19 and one on Friday. Start: girls and boys all mixed up.
+  // Middle school: one session Mon/Tue before 18 and one on Friday before 19. Start: girls and boys all mixed up.
   function setup() {
     const s = mkState({
       halls: [sundis(every(['mon', 'tue', 'fri'], '16:00', '19:00'))],
       teams: [team('F4', 4, 'F'), team('F5', 5, 'F'), team('F6', 6, 'F'), team('P4', 4, 'P'), team('P5', 5, 'P'), team('P6', 6, 'P')],
     });
-    const mt = [{ days: ['mon', 'tue'], to: '19:00' }];
+    const mt = [{ days: ['mon', 'tue'], to: '18:00' }];
     const fr = [{ days: ['fri'], to: '19:00' }];
     const mk = (teamId, day, f, half, tiers) => ({ id: `${teamId}-${day}`, hall: 'sundis', day, f: parseTime(f), t: parseTime(f) + 60, half, teamId, kind: 'policy', locked: false, tiers: [tiers] });
     const entries = [
       mk('P4', 'mon', '16:00', 'A', mt),
       mk('F4', 'mon', '17:00', 'A', mt),
-      mk('P5', 'mon', '18:00', 'B', mt),
+      mk('P5', 'mon', '17:00', 'B', mt),
       mk('F5', 'tue', '16:00', 'B', mt),
       mk('P6', 'tue', '17:00', 'A', mt),
-      mk('F6', 'tue', '18:00', 'A', mt),
+      mk('F6', 'tue', '16:00', 'A', mt),
       mk('F4', 'fri', '16:00', 'A', fr),
       mk('P4', 'fri', '17:00', 'A', fr),
       mk('F5', 'fri', '18:00', 'A', fr),
@@ -178,12 +178,11 @@ describe('seed data 2026/27: main day and blocks', () => {
     expect(v.filter((x) => x.severity === 'warning').length).toBeLessThanOrEqual(BASELINE.warnings);
   });
 
-  test('grades 3–6: at most one session on the wrong main day, and girls in grade 3 get Monday', () => {
-    // Mon/Tue 16–19 is full this season (upper-level teams fall back before 19), so either F17 (grade 3)
-    // or one middle-school girls' team has to train on Tuesday.
+  test('grades 3–6: at most one session on the wrong main day, and boys in grade 3 get Tuesday', () => {
+    // Mon/Tue 16–18 is full this season (grades 4–6 must be there before 18, and grade 7 falls back there),
+    // so F17 (grade 3) or one middle-school girls' team has to train on Tuesday.
     const r = blockReport(state, best.schedule);
     expect((r.mainDayViolationsByGroup.ak3 ?? 0) + (r.mainDayViolationsByGroup['ak4-6'] ?? 0)).toBeLessThanOrEqual(1);
-    expect(policyDays(best.schedule, 'F17')).toEqual(['mon']);
     expect(policyDays(best.schedule, 'P17')).toEqual(['tue']);
     for (const id of ['P15/16', 'P14']) {
       expect(best.schedule.filter((e) => e.teamId === id && (e.day === 'mon' || e.day === 'tue')).map((e) => e.day)).toEqual(['tue']);
@@ -192,10 +191,11 @@ describe('seed data 2026/27: main day and blocks', () => {
 
   test('clearly fewer sessions on the wrong main day and broken blocks than before the improvement', () => {
     const r = blockReport(state, best.schedule);
-    // 11 → 7 and 12 → 7. Fewer than 7 on the wrong main day is only possible if open activities on Sunday evening
-    // are pushed out (tier 1); Mon/Tue 16–19 is full, so one girls' team in grades 3–6 must train on Tuesday.
+    // 11 → 7 and 12 → 9. Fewer than 7 on the wrong main day is only possible if open activities on Sunday evening
+    // are pushed out (tier 1); Mon/Tue 16–18 is full, so one girls' team in grades 3–6 must train on Tuesday.
+    // The draw takes the latest time on the chosen day, which leaves fewer ways to avoid gender switches.
     expect(r.mainDayViolations).toBeLessThanOrEqual(BASELINE.mainDayViolations - 4);
-    expect(r.genderSwitches).toBeLessThanOrEqual(BASELINE.genderSwitches - 4);
+    expect(r.genderSwitches).toBeLessThanOrEqual(BASELINE.genderSwitches - 3);
   });
 
   test('all variants: no errors, all policy sessions, and still under ~2 s', () => {
