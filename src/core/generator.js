@@ -7,7 +7,7 @@
 //  4. Base allocation in rounds, oldest first within each round. Afterwards the youngest
 //     teams are moved to a fallback window first ("preferably after 18").
 //  5. Open activities at their given time if it is free.
-//  (2b) Extra time in Sunderbyskolan for teams that confirmed (youngest first).
+//  (2b) Extra time in Sunderbyskolan for teams that confirmed (oldest first, as in Sundis).
 //  5b. Extra sessions for very large young groups (policy.largeGroups), youngest first.
 //  6. Extra time in Sundis according to policy.extraOrder, one slot at a time, round by round:
 //     first all 90-minute extensions, then extra full court and further sessions.
@@ -642,12 +642,14 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   const sbHall = secondary[0]?.group.hall ?? policy.groups.find((g) => g.hall !== mainHall)?.hall;
   if (sbHall && halls.has(sbHall)) {
     const sbWindows = policy.groups.filter((g) => g.hall === sbHall).flatMap((g) => g.windows ?? []);
-    for (const gid of policy.sunderbyskolanExtraOrder ?? []) {
-      const list = main.filter((m) => m.group.id === gid && m.team.wantsSunderbyskolanExtra === true && !noExtras(m)).sort(youngestFirst);
-      for (const m of list) {
-        const c = findSlot(m, [sbWindows], 'full', m.group.minutes, { hallId: sbHall });
-        if (c) commit(m, c, 'extra', { tiers: [sbWindows] });
-      }
+    // The groups that may get extra time there; oldest team first, as in Sundis.
+    const sbGroups = policy.sunderbyskolanExtraOrder ?? [];
+    const list = main
+      .filter((m) => sbGroups.includes(m.group.id) && m.team.wantsSunderbyskolanExtra === true && !noExtras(m))
+      .sort(oldestFirst);
+    for (const m of list) {
+      const c = findSlot(m, [sbWindows], 'full', m.group.minutes, { hallId: sbHall });
+      if (c) commit(m, c, 'extra', { tiers: [sbWindows] });
     }
   }
 

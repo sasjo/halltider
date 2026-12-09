@@ -489,14 +489,15 @@ describe('Sunderbyskolan', () => {
     expect(rep.extraSessions).toBeGreaterThanOrEqual(1);
   });
 
-  test('youngest first when Sunderbyskolan has only one extra slot left', () => {
+  test('oldest first, as in Sundis, when Sunderbyskolan has only one extra slot left', () => {
     const s = mkState({
       halls: [sundis(every(['mon', 'tue', 'fri'], '16:00', '19:00')), schoolHall([{ day: 'thu', from: '16:00', to: '17:00' }])],
-      teams: [team('M5', 5, { wantsSunderbyskolanExtra: true }), team('T3', 3, { wantsSunderbyskolanExtra: true, gender: 'P' })],
+      teams: [team('T3', 3, { wantsSunderbyskolanExtra: true, gender: 'P' }), team('M4', 4, { wantsSunderbyskolanExtra: true }), team('M6', 6, { wantsSunderbyskolanExtra: true, gender: 'P' })],
     });
-    const r = generate(s, { seed: 1 });
-    const extra = r.schedule.filter((e) => e.hall === 'sunderbyskolan');
-    expect(extra.map((e) => e.teamId)).toEqual(['T3']);
+    for (let seed = 1; seed <= 10; seed++) {
+      const extra = generate(s, { seed }).schedule.filter((e) => e.hall === 'sunderbyskolan');
+      expect(extra.map((e) => e.teamId)).toEqual(['M6']);
+    }
   });
 });
 

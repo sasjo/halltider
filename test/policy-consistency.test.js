@@ -98,3 +98,9 @@ test('grades 7–9: the generator tries after 19 first, since 18–19 is shared 
   for (const id of ['ak7', 'ak8', 'ak9']) expect(g(id).firstTryWindows, id).toEqual([{ days: g(id).windows[0].days, from: '19:00' }]);
   expect(g('ak4-6').sessionWindows.flat().every((w) => w.to === '19:00')).toBe(true);
 });
+
+test('Sunderbyskolan: preschool class–grade 2 first, then extra time oldest first, as in Sundis', () => {
+  expect(policy.sunderbyskolanExtraOrder).toEqual(['ak4-6', 'ak3']);
+  expect(md).toContain('Tider som blir över erbjuds mellanstadiet och åk 3, äldsta laget först, precis som i Sundis.');
+  expect(md).not.toContain('de yngsta först. De delas bara ut');
+});

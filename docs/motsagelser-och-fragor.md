@@ -37,7 +37,7 @@ Arbetsgruppen tog ställning 2026-12-02. Besluten är införda i `halltidspolicy
 | R1 | Seniorer på söndag krockade med regeln om ingen helg | Ändrat genom R15: lag med 1–2 träningar får inga helgtider alls, inte heller söndag kväll. Söndagskvällen går i första hand till lag som redan har två vardagstider. |
 | R2 | Sunderbyskolan på söndag | Täcks av R1. Söndagstiderna där användes i praktiken inte. Ny princip: tider lämnas hellre tomma än fylls ut. |
 | R3 | Extratider hamnade hos motionslag | Ändrat genom R9. Turordning: åk 9, åk 8, gymnasie/senior med 3, åk 7, gymnasie/senior med 2, sedan övriga äldst först. Extratider erbjuds och kan tackas nej till. |
-| R4 | Två prioriteringsordningar | Sunderbyskolan för åk 3 och äldre är alltid extratid, de yngsta först, och räknas inte mot policyn. |
+| R4 | Två prioriteringsordningar | Sunderbyskolan för åk 3 och äldre är alltid extratid och räknas inte mot policyn. Sedan december 2026 (R18) delas den ut äldst först, som i Sundis. |
 | R5 | 90 min för lag med 2 träningar | Ja, i sin tur enligt turordningen. |
 | R6 | Uppföljning | Obligatoriskt hallmöte i december, som styrelsen kallar till. Inget mekaniskt mått. |
 | R7 | Process för underlag | Anmälan senast 15 augusti. |
@@ -51,6 +51,7 @@ Arbetsgruppen tog ställning 2026-12-02. Besluten är införda i `halltidspolicy
 | R15 | Revidering december 2026: helger | Lag med 1–2 träningar får inga helgtider, inte heller söndag kväll. Det gäller även gymnasie/seniorlag med 2 träningar. Söndag och lördag går till lag med 3 eller fler träningar. |
 | R16 | Revidering december 2026: mycket stora grupper | Högst 20 spelare per träning. Lag i förskoleklass – åk 6 med fler än 20 spelare erbjuds ett extra pass per träning och påbörjat 20-tal över 20, av det som blir över i Sundis före extratiderna. Passen får ligga på helger före 19, som ett undantag från helgregeln. |
 | R17 | Revidering december 2026: högstadiet | Åk 7–9 tränar "i första hand efter 18" i stället för efter 19. Ryms de inte där får de tid före 18, i första hand fredag 16–18. Timmen 18–19 måndag, tisdag och fredag delas då med åk 4–6, som har "före 19". Generatorn fyller därför efter 19 först och tar 18–19 när kvällen är full. Annars tar de äldre lagen, som väljer först, timmen från mellanstadiet, och schemat går inte ihop för säsongen 2026/27. 18–19 räknas inte som en avvikelse. |
+| R18 | Revidering december 2026: ordning i Sunderbyskolan | Lagen väljer äldst först, precis som i Sundis, både i grundtilldelningen för förskoleklass – åk 2 och när överblivna tider erbjuds mellanstadiet och åk 3. Tidigare fick de yngsta extratiderna först. |
 
 ## C. Kapacitet
 
