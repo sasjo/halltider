@@ -50,6 +50,7 @@ Arbetsgruppen tog ställning 2026-12-02. Besluten är införda i `halltidspolicy
 | R14 | Revidering december 2026: åk 3–9 | Åk 3: måndag, tisdag eller fredag 17–18. Åk 4–6: högst en av tiderna 16–17. Åk 8: 3 × 60 min varav 1 helplan 21–22 vardag (minst 12 spelare), ingen 90-minutersförlängning. Åk 9 och gymnasie/senior behåller 90 min som extratid. Extra helplan erbjuds bara åk 7. |
 | R15 | Revidering december 2026: helger | Lag med 1–2 träningar får inga helgtider, inte heller söndag kväll. Det gäller även gymnasie/seniorlag med 2 träningar. Söndag och lördag går till lag med 3 eller fler träningar. |
 | R16 | Revidering december 2026: mycket stora grupper | Högst 20 spelare per träning. Lag i förskoleklass – åk 6 med fler än 20 spelare erbjuds ett extra pass per träning och påbörjat 20-tal över 20, av det som blir över i Sundis före extratiderna. Passen får ligga på helger före 19, som ett undantag från helgregeln. |
+| R17 | Revidering december 2026: högstadiet | Åk 7–9 tränar "i första hand efter 18" i stället för efter 19. Ryms de inte där får de tid före 18, i första hand fredag 16–18. Timmen 18–19 måndag, tisdag och fredag delas då med åk 4–6, som har "före 19". Generatorn fyller därför efter 19 först och tar 18–19 när kvällen är full. Annars tar de äldre lagen, som väljer först, timmen från mellanstadiet, och schemat går inte ihop för säsongen 2026/27. 18–19 räknas inte som en avvikelse. |
 
 ## C. Kapacitet
 
@@ -60,7 +61,7 @@ Sundis har 42 halvplanstimmar (mån, tis, tor, fre och sön kväll). Fyra helpla
 | Före 19 (mån, tis, fre 16–19) | 18 | 14 | 12 |
 | Efter 19 (mån, tis, tor, sön 19–22) | 24 | 34 | 25 |
 
-**C1 – beslut:** Högstadiet och äldre tränar "i första hand efter 19". Ryms de inte där får de tid före 19, i första hand fredag 16–19, och de yngsta lagen flyttas först.
+**C1 – beslut:** Högstadiet tränar "i första hand efter 18" (ändrat från 19 i december 2026, R17). Ryms de inte där får de tid före 18, i första hand fredag 16–18, och de yngsta lagen flyttas först. Gymnasie/senior tränar efter 19. Tabellen ovan räknar med den tidigare gränsen 19.
 
 ## D. Datafel i nuvarande underlag (rättas i grunddata)
 

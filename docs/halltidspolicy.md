@@ -20,9 +20,9 @@
 | Förskoleklass – åk 2 | 1 × 60 min | Sunderbyskolan | Vardag |
 | Åk 3 | 1 × 60 min | Sundis, halvplan | Måndag, tisdag eller fredag 17–18 |
 | Åk 4–6 | 2 × 60 min | Sundis, halvplan | Före 19. En tid måndag eller tisdag, en tid fredag. Högst en av tiderna 16–17 |
-| Åk 7 | 3 × 60 min | Sundis, halvplan | I första hand efter 19 |
-| Åk 8 | 3 × 60 min | Sundis, varav 1 helplan* | I första hand efter 19. Helplan 21–22 vardag |
-| Åk 9 | Minst 3 × 60 min,<br>önskvärt 2 × 90 + 1 × 60 min | Sundis, varav 1 helplan* | I första hand efter 19. Helplan 21–22 vardag |
+| Åk 7 | 3 × 60 min | Sundis, halvplan | I första hand efter 18 |
+| Åk 8 | 3 × 60 min | Sundis, varav 1 helplan* | I första hand efter 18. Helplan 21–22 vardag |
+| Åk 9 | Minst 3 × 60 min,<br>önskvärt 2 × 90 + 1 × 60 min | Sundis, varav 1 helplan* | I första hand efter 18. Helplan 21–22 vardag |
 | Gymnasie/senior | 2 eller 3 × 60 min** | Sundis, varav 1 helplan* | Efter 19. Helplan 21–22 vardag, eller söndag för lag med 3 träningar |
 
 <div class="table-notes">
@@ -38,7 +38,7 @@ Ett lag med 3 träningar behandlas som åk 9. Ett lag som bara vill ha 1 tränin
 
 Helplan är till för trupper som spelar helplan. En liten trupp som tränar på halvplan ska inte ha hela hallen till förfogande.
 
-"I första hand efter 19" betyder att laget får tid före 19 om det inte ryms efter 19, i första hand fredag 16–19. De yngsta lagen flyttas först.
+"I första hand efter 18" betyder att laget får tid före 18 om det inte ryms efter 18, i första hand fredag 16–18. De yngsta lagen flyttas först.
 
 </div>
 
@@ -88,7 +88,7 @@ Två lag kan komma överens om att byta tider med varandra, till exempel så att
 
 - Byten görs först **efter** att alla rundor, inklusive extratiderna, har delats ut enligt policyn. Ett byte påverkar alltså aldrig fördelningen.
 - Båda lagen ska vara överens, och hallansvarig meddelas så att schemat uppdateras.
-- Bytet ska inte bryta mot policyns krav i avsnitt 2, till exempel helgtid före 19 för ett lag med 1–2 träningar.
+- Bytet ska inte bryta mot policyns krav, till exempel helgtid för ett lag med 1–2 träningar.
 - Undvik byten som splittrar träningsblock, eftersom blocken finns för att lagen ska kunna samträna.
 
 ### Avstå tider

@@ -7,7 +7,7 @@
 //     main day. Teams with gender 'X' are neutral.
 //  3. Training blocks: on the same day and hall, teams of the same gender follow each other (back to back or
 //     in parallel on A/B), preferably adjacent grades. Weighs more the older the teams are.
-//  4. Other preferences: Sunday evening, no consecutive days, older teams after 19, extra time.
+//  4. Other preferences: Sunday evening, no consecutive days, older teams in their primary window, extra time.
 //
 // This file contains:
 //  - blockReport(state, schedule): metrics (mainDayViolations, genderSwitches, perDay).
@@ -37,7 +37,7 @@ export const SW = {
   genderDay: 1, // girls and boys on the same day (× smallest weight)
   consecutive: 5, // consecutive days (tier 4)
   sunday: 3, // Sunday evening for teams that do not have two weekday sessions (tier 4)
-  fallback: 2, // session before 19 for teams that should preferably have after 19 (tier 4)
+  fallback: 2, // session in a fallback window (e.g. before 18 for grades 7–9) (tier 4)
   extra: 0.5, // each extra session or extra full court (tier 4)
   extend: 1, // each extension to 90 min: before other extra time, after all preferences (tier 4)
 };
@@ -282,7 +282,7 @@ export function blockReport(state, schedule = state.schedule) {
  *  - no clashes arise, the session lies within the hall's hours and on the hall's time grid,
  *  - max sessions per day and the weekend rule hold,
  *  - the session stays in a time window at least as good as the current one (tiers order:
- *    e.g. after 19 before Friday 16–19, full court 21–22 before 20–21, middle school's Mon/Tue sessions
+ *    e.g. after 18 before Friday 16–18, full court 21–22 before 20–21, middle school's Mon/Tue sessions
  *    stay Mon/Tue and the Friday session on Friday),
  *  - no team gets more consecutive days over the limit,
  * and if it does not worsen (main day, block, other) lexicographically.

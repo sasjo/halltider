@@ -353,6 +353,18 @@ describe('time windows and hard rules', () => {
     for (const e of r.schedule) expect(parseTime(e.from) % 30).toBe(0);
   });
 
+  test('grades 7–9: 18–19 is fine, but the generator fills after 19 first', () => {
+    const s = mkState({ halls: [sundis(every(['mon', 'tue', 'thu'], '18:00', '20:00'))], teams: [team('A7', 7, { declinesExtras: true })] });
+    for (let seed = 1; seed <= 10; seed++) {
+      const r = generate(s, { seed });
+      expect(policyEntries(r.schedule, 'A7').map((e) => e.from)).toEqual(['19:00', '19:00', '19:00']);
+    }
+    const tight = mkState({ ...s, halls: [sundis([...every(['mon', 'tue'], '18:00', '19:00'), { day: 'thu', from: '19:00', to: '20:00' }])] });
+    const r = generate(tight, { seed: 1 });
+    expect(policyEntries(r.schedule, 'A7')).toHaveLength(3);
+    expect(validate(tight, r.schedule).map((v) => v.code)).not.toContain('outside-window');
+  });
+
   test('upper level gets a time before 19 (Friday first) when the evening is full', () => {
     const s = mkState({
       halls: [sundis([...every(['mon', 'tue', 'fri'], '16:00', '19:00'), { day: 'thu', from: '19:00', to: '20:00' }])],
@@ -563,7 +575,7 @@ describe('extra time', () => {
     }
   });
 
-  test('seed data without the two oldest senior teams: 90-minute sessions only after 19, and none missing', () => {
+  test('seed data without the two oldest senior teams: 90-minute sessions only after 18, and none missing', () => {
     // The evening then has about two hours of free half court, but split into 30- and 60-minute gaps.
     // Moving sessions to fit 90 minutes there would break blocks, and blocks go first.
     const s = loadSeedState();
@@ -571,7 +583,7 @@ describe('extra time', () => {
     const best = generateVariants(s, { count: 3 })[0];
     for (const id of ['F11/12', 'P11/12']) {
       for (const e of policyEntries(best.schedule, id).filter((x) => mins(x) === 90)) {
-        expect(e.from >= '19:00', `${id} ${e.day} ${e.from}`).toBe(true);
+        expect(e.from >= '18:00', `${id} ${e.day} ${e.from}`).toBe(true);
       }
     }
     expect(best.report.filter((r) => r.status === 'missing')).toEqual([]);

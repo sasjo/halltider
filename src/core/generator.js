@@ -5,7 +5,7 @@
 //  2. Sunderbyskolan: preschool class to grade 2 get their sessions.
 //  3. Full court in Sundis for teams entitled to it, oldest first, 21–22 before 20–21.
 //  4. Base allocation in rounds, oldest first within each round. Afterwards the youngest
-//     teams are moved to before 19 first ("preferably after 19").
+//     teams are moved to a fallback window first ("preferably after 18").
 //  5. Open activities at their given time if it is free.
 //  (2b) Extra time in Sunderbyskolan for teams that confirmed (youngest first).
 //  5b. Extra sessions for very large young groups (policy.largeGroups), youngest first.
@@ -50,7 +50,7 @@ const W = {
   mainDay: 25, // session on the other gender's main day
   consecutive: 5, // consecutive days
   sunday: 3, // Sunday evening for teams that do not have two weekday sessions
-  fallback: 2, // session before 19 for teams that should preferably have after 19
+  fallback: 2, // session in a fallback window (e.g. before 18 for grades 7–9)
 };
 
 // Score for the whole schedule: the tiers are separated by large weights (tiers 3 and 4 in blocks.js).
@@ -61,6 +61,14 @@ const SCORE = {
 };
 
 const WEEKDAYS = new Set(['mon', 'tue', 'wed', 'thu', 'fri']);
+
+/**
+ * Window tiers in the order the generator tries them: firstTryWindows (part of the primary windows, e.g. after 19
+ * for grades 7–9 since 18–19 is shared with grades 4–6), the primary windows, then each fallback window.
+ */
+function windowTiers(group, primary) {
+  return [...(group.firstTryWindows ? [group.firstTryWindows] : []), primary, ...(group.fallbackWindows ?? []).map((w) => [w])];
+}
 const EJECT_DEPTH = 2; // max number of sessions moved in a chain
 const EJECT_BRANCH = 6; // max number of alternatives per step in the chain
 const key = (hall, day) => `${hall}|${day}`;
@@ -114,7 +122,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   const sameAge = (a, b) => pick.get(a.id) - pick.get(b.id) || tie.get(a.id) - tie.get(b.id);
   const oldestFirst = (a, b) => b.ageRank - a.ageRank || sameAge(a, b);
   const youngestFirst = (a, b) => a.ageRank - b.ageRank || sameAge(a, b);
-  // Moving teams to before 19: youngest first, and within the same age the team that picked last moves first.
+  // Moving teams to a fallback window: youngest first, and within the same age the team that picked last moves first.
   const youngestMovesFirst = (a, b) => a.ageRank - b.ageRank || -sameAge(a, b);
 
     // ---------- occupancy ----------
@@ -429,7 +437,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
 
   function tiersFor(group, idx) {
     const primary = group.sessionWindows?.[idx] ?? group.windows ?? (group.sessionWindows ?? []).flat();
-    return [primary, ...(group.fallbackWindows ?? []).map((w) => [w])];
+    return windowTiers(group, primary);
   }
 
     // ---------- step 1: locked bookings and locked sessions ----------
@@ -550,7 +558,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   rounds(main);
   freeReservedSlots();
 
-    // The youngest teams are moved to before 19 first: swap an older team's fallback time for a younger team's regular time.
+    // The youngest teams are moved to a fallback window first: swap an older team's fallback time for a younger team's regular time.
   youngestMovedFirst();
 
   function youngestMovedFirst() {
@@ -769,8 +777,8 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
 
   /**
    * Free time is often split into 30- and 60-minute gaps. Make room for a long session by moving one other
-   * team's session to a free spot that is at least as good a time window for that team (never from after 19
-   * to before 19), without new consecutive days for it. Neither team's preferences may get worse.
+   * team's session to a free spot that is at least as good a time window for that team (never from the primary window
+   * to a fallback window), without new consecutive days for it. Neither team's preferences may get worse.
    */
   function relocateLongMovingOne(m, movable, ls) {
     const g = m.group;
@@ -834,7 +842,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
       updateEntry(up[0].e, { half: 'full', extraFullCourt: true });
       return true;
     }
-    const tiers = [primaryWindows(g), ...(g.fallbackWindows ?? []).map((w) => [w])];
+    const tiers = windowTiers(g, primaryWindows(g));
     const c = findSlot(m, tiers, 'full', g.minutes, {
       filter: (x) => !breaksConsecutive(m, x.day),
     });
@@ -845,7 +853,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
 
   function tryExtraSession(m) {
     const g = m.group;
-    const tiers = [primaryWindows(g), ...(g.fallbackWindows ?? []).map((w) => [w])];
+    const tiers = windowTiers(g, primaryWindows(g));
     const c = findSlot(m, tiers, modeFor(g), g.minutes, {
       filter: (x) => !breaksConsecutive(m, x.day),
     });

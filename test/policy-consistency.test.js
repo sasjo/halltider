@@ -82,3 +82,19 @@ test('extra time: 90-minute extensions first, but after the preferences', () => 
   expect(md).toContain('Alla lag som har rätt till 90 min får sina förlängningar innan något lag får helplan eller ytterligare pass.');
   expect(md).toContain('Ett block hålls hellre ihop än att ett pass förlängs.');
 });
+
+test('grades 7–9: preferably after 18, otherwise before 18 (Friday first)', () => {
+  for (const id of ['ak7', 'ak8', 'ak9']) {
+    expect(g(id).windows.every((w) => w.from === '18:00' && !w.to), id).toBe(true);
+    expect(g(id).fallbackWindows.every((w) => w.from === '16:00' && w.to === '18:00'), id).toBe(true);
+    expect(g(id).fallbackWindows[0].days, id).toEqual(['fri']);
+  }
+  for (const name of ['Åk 7', 'Åk 8', 'Åk 9']) expect(row(name)).toContain('I första hand efter 18');
+  expect(md).toContain('"I första hand efter 18" betyder att laget får tid före 18 om det inte ryms efter 18, i första hand fredag 16–18.');
+  expect(md).not.toContain('I första hand efter 19');
+});
+
+test('grades 7–9: the generator tries after 19 first, since 18–19 is shared with grades 4–6', () => {
+  for (const id of ['ak7', 'ak8', 'ak9']) expect(g(id).firstTryWindows, id).toEqual([{ days: g(id).windows[0].days, from: '19:00' }]);
+  expect(g('ak4-6').sessionWindows.flat().every((w) => w.to === '19:00')).toBe(true);
+});

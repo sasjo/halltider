@@ -133,6 +133,19 @@
             "fri",
             "sun"
           ],
+          "from": "18:00"
+        }
+      ],
+      "firstTryWindows": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ],
           "from": "19:00"
         }
       ],
@@ -142,7 +155,7 @@
             "fri"
           ],
           "from": "16:00",
-          "to": "19:00"
+          "to": "18:00"
         },
         {
           "days": [
@@ -152,7 +165,7 @@
             "thu"
           ],
           "from": "16:00",
-          "to": "19:00"
+          "to": "18:00"
         }
       ],
       "extraFullCourt": true
@@ -178,6 +191,19 @@
             "fri",
             "sun"
           ],
+          "from": "18:00"
+        }
+      ],
+      "firstTryWindows": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ],
           "from": "19:00"
         }
       ],
@@ -187,7 +213,7 @@
             "fri"
           ],
           "from": "16:00",
-          "to": "19:00"
+          "to": "18:00"
         },
         {
           "days": [
@@ -197,7 +223,7 @@
             "thu"
           ],
           "from": "16:00",
-          "to": "19:00"
+          "to": "18:00"
         }
       ],
       "fullCourtSessions": 1,
@@ -247,6 +273,19 @@
             "fri",
             "sun"
           ],
+          "from": "18:00"
+        }
+      ],
+      "firstTryWindows": [
+        {
+          "days": [
+            "mon",
+            "tue",
+            "wed",
+            "thu",
+            "fri",
+            "sun"
+          ],
           "from": "19:00"
         }
       ],
@@ -256,7 +295,7 @@
             "fri"
           ],
           "from": "16:00",
-          "to": "19:00"
+          "to": "18:00"
         },
         {
           "days": [
@@ -266,7 +305,7 @@
             "thu"
           ],
           "from": "16:00",
-          "to": "19:00"
+          "to": "18:00"
         }
       ],
       "fullCourtSessions": 1,
