@@ -26,8 +26,10 @@ test('upper secondary/senior: 2 or 3', () => {
   expect(row('Gymnasie/senior')).toContain(`${g('senior').sessionsOptions.join(' eller ')} × 60 min`);
 });
 
-test('the weekend rule', () => {
-  expect(md).toContain(`på helger före kl. ${policy.weekendRule.noTrainingBefore.slice(0, 2)}`);
+test('the weekend rule: no weekend at all for teams with 1–2 trainings', () => {
+  expect(policy.weekendRule).toEqual({ days: ['sat', 'sun'], appliesToTeamsWithMaxSessions: 2 });
+  expect(md).toContain('Lag med 1–2 träningar per vecka får **inga tider på helger**');
+  expect(md).toContain('Helgtider, även söndag kväll, går bara till lag med 3 eller fler träningar.');
 });
 
 test('main day per gender', () => {
@@ -44,12 +46,36 @@ test('policy sessions take precedence over preferences', () => {
   expect(md).toContain('policytiderna går alltid först');
 });
 
-test('grade 3: Monday or Tuesday 17–18, or Friday 16–17', () => {
-  expect(g('ak3').windows).toEqual([
-    { days: ['mon', 'tue'], from: '17:00', to: '18:00' },
-    { days: ['fri'], from: '16:00', to: '17:00' },
-  ]);
-  expect(row('Åk 3')).toContain('Måndag eller tisdag 17–18, eller fredag 16–17');
+test('grade 3: Monday, Tuesday or Friday 17–18', () => {
+  expect(g('ak3').windows).toEqual([{ days: ['mon', 'tue', 'fri'], from: '17:00', to: '18:00' }]);
+  expect(row('Åk 3')).toContain('Måndag, tisdag eller fredag 17–18');
+});
+
+test('grades 4–6: at most one of the sessions 16–17', () => {
+  expect(g('ak4-6').earlyLimit).toEqual({ from: '16:00', to: '17:00', maxSessions: 1 });
+  expect(row('Åk 4–6')).toContain('Högst en av tiderna 16–17');
+});
+
+test('grade 8: 3 × 60 with one full court, no 90 minutes; grade 9 and senior keep 90 minutes', () => {
+  expect(g('ak8').longSessions).toBeUndefined();
+  expect(g('ak8').fullCourtSessions).toBe(1);
+  expect(g('ak8').fullCourtWindows).toEqual(g('ak9').fullCourtWindows);
+  expect(row('Åk 8')).toContain('3 × 60 min | Sundis, varav 1 helplan*');
+  expect(row('Åk 8')).not.toContain('90');
+  for (const id of ['ak9', 'senior']) expect(g(id).longSessions).toEqual({ count: 2, minutes: 90 });
+  expect(md).toContain('Två av passen förlängs till 90 min, för åk 9 och äldre');
+});
+
+test('extra full court only for grade 7', () => {
+  expect(policy.groups.filter((x) => x.extraFullCourt).map((x) => x.id)).toEqual(['ak7']);
+  expect(md).toContain('2. Åk 7 får en helplan.');
+});
+
+test('very large groups: at most 20 per training, extra sessions before the extra time', () => {
+  expect(policy.largeGroups).toMatchObject({ maxPlayersPerSession: 20, groups: ['fsk-ak2', 'ak3', 'ak4-6'], hall: 'sundis', minutes: 60 });
+  expect(md).toContain('**Mycket stora grupper.** Högst 20 spelare per träning.');
+  expect(md).toContain('Ett lag i förskoleklass – åk 6 med fler än 20 spelare');
+  expect(md).toContain('före 19');
 });
 
 test('extra time: 90-minute extensions first, but after the preferences', () => {

@@ -23,7 +23,7 @@ generateVariants(state, { count: number, baseSeed?: number }) => Result[]
 validate(state, schedule) => Violation[]
 // Violation = { entryId?: string, teamId?: string, severity: 'error'|'warning', code: string, message: string (svenska) }
 // error: krock (två pass på samma halvplan), utanför hallens tider, mer än 1 pass/dag.
-// warning: avvikelse från policyn (fel tidsfönster, helg före 19, dagar i rad, för få pass ...).
+// warning: avvikelse från policyn (fel tidsfönster, helgtid, för många pass 16–17 i åk 4–6, dagar i rad, för få pass ...).
 
 // Policyuppfyllelse per lag.
 teamReport(state, schedule) => TeamReport[]

@@ -72,11 +72,24 @@ export function teamMeta(state) {
   return map;
 }
 
-/** Does the session break the weekend rule for a team with `trainings` trainings? */
+/**
+ * Does the session break the weekend rule for a team with `trainings` trainings?
+ * Without `noTrainingBefore` the whole weekend is closed to those teams.
+ */
 export function breaksWeekendRule(policy, trainings, day, from) {
   const wr = policy.weekendRule;
   if (!wr) return false;
-  return trainings <= wr.appliesToTeamsWithMaxSessions && wr.days.includes(day) && from < parseTime(wr.noTrainingBefore);
+  const before = wr.noTrainingBefore ? parseTime(wr.noTrainingBefore) : Infinity;
+  return trainings <= wr.appliesToTeamsWithMaxSessions && wr.days.includes(day) && from < before;
+}
+
+/** Number of the team's sessions (not extra sessions for very large groups) that overlap the group's earlyLimit window. */
+export function earlyCount(group, entries) {
+  const el = group?.earlyLimit;
+  if (!el) return 0;
+  const lo = parseTime(el.from);
+  const hi = parseTime(el.to);
+  return entries.filter((e) => e.hall === group.hall && !e.largeGroup && e.f < hi && lo < e.t).length;
 }
 
 /** Longest run of consecutive days (Sunday → Monday counts as consecutive). */
@@ -240,8 +253,20 @@ export function validate(state, schedule = state.schedule) {
       const hall = halls.get(e.hall);
       const text = entryText(state, e, meta);
 
-      if (breaksWeekendRule(policy, trainings, e.day, f)) {
-        add('warning', 'weekend', `${text}: lag med ${trainings} träningar ska inte ha helgtid före ${policy.weekendRule.noTrainingBefore}`, { entryId: e.id, teamId: m.id });
+      if (!e.largeGroup && breaksWeekendRule(policy, trainings, e.day, f)) {
+        const wr = policy.weekendRule;
+        add('warning', 'weekend', wr.noTrainingBefore
+          ? `${text}: lag med ${trainings} träningar ska inte ha helgtid före ${wr.noTrainingBefore}`
+          : `${text}: lag med ${trainings} träningar ska inte ha helgtider`, { entryId: e.id, teamId: m.id });
+      }
+
+      if (e.largeGroup && policy.largeGroups) {
+        // Extra session for a very large group: its own time windows in its own hall.
+        const lg = policy.largeGroups;
+        if (e.hall !== lg.hall || !fitsAny(e.day, f, t, lg.windows)) {
+          add('warning', 'outside-window', `${text} ligger utanför tiderna för extra pass till stora grupper`, { entryId: e.id, teamId: m.id });
+        }
+        continue;
       }
 
       if (e.hall !== g.hall) {
@@ -271,6 +296,21 @@ export function validate(state, schedule = state.schedule) {
         } else if (!g.fullCourtSessions && !g.extraFullCourt) {
           add('warning', 'full-court', `${text}: ${g.name} har inte rätt till helplan`, { entryId: e.id, teamId: m.id });
         }
+      }
+    }
+
+        // e.g. grades 4–6: at most one session in the early window
+    if (g.earlyLimit) {
+      const n = earlyCount(g, entries.flatMap((e) => {
+        try {
+          return [{ ...e, f: parseTime(e.from), t: parseTime(e.to) }];
+        } catch {
+          return [];
+        }
+      }));
+      if (n > g.earlyLimit.maxSessions) {
+        const span = `${Number(g.earlyLimit.from.slice(0, 2))}–${Number(g.earlyLimit.to.slice(0, 2))}`;
+        add('warning', 'early-limit', `${name} har ${n} pass ${span} (högst ${g.earlyLimit.maxSessions})`, { teamId: m.id });
       }
     }
 

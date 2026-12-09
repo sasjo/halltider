@@ -123,10 +123,37 @@ describe('validate', () => {
     expect(v.find((x) => x.code === 'weekend').severity).toBe('warning');
   });
 
-  test('Sunday evening after 19 does not break the weekend rule', () => {
+  test('Sunday evening also breaks the weekend rule for a team with 2 trainings', () => {
     const s = mkState({});
     const sch = goodSchedule().map((x) => (x.teamId === 'SEN' && x.day === 'thu' ? { ...x, day: 'sun', from: '19:00', to: '20:00' } : x));
+    const v = validate(s, sch).find((x) => x.code === 'weekend');
+    expect(v.message).toContain('ska inte ha helgtider');
+  });
+
+  test('Sunday evening is fine for a team with 3 trainings', () => {
+    const s = mkState({});
+    const sch = goodSchedule().map((x) => (x.teamId === 'A9' && x.day === 'wed' ? { ...x, day: 'sun' } : x));
     expect(codes(validate(s, sch))).not.toContain('weekend');
+  });
+
+  test('grades 4–6: two sessions 16–17 give a warning, one is fine', () => {
+    const s = mkState({});
+    const two = goodSchedule().map((x) => (x.teamId === 'M5' && x.day === 'fri' ? { ...x, from: '16:00', to: '17:00' } : x));
+    const v = validate(s, two).filter((x) => x.code === 'early-limit');
+    expect(v).toHaveLength(1);
+    expect(v[0]).toMatchObject({ severity: 'warning', teamId: 'M5' });
+    expect(v[0].message).toContain('16–17');
+    const partly = goodSchedule().map((x) => (x.teamId === 'M5' && x.day === 'fri' ? { ...x, from: '16:30', to: '17:30' } : x));
+    expect(codes(validate(s, partly))).toContain('early-limit');
+    expect(codes(validate(s, goodSchedule()))).not.toContain('early-limit');
+  });
+
+  test('extra session for a very large group: weekend morning in Sundis gives no warning', () => {
+    const s = mkState({});
+    const sch = [...goodSchedule(), e('T3', 'sun', '09:00', '10:00', 'A', { kind: 'extra', largeGroup: true })];
+    expect(validate(s, sch)).toEqual([]);
+    const late = [...goodSchedule(), e('T3', 'sun', '19:00', '20:00', 'A', { kind: 'extra', largeGroup: true })];
+    expect(codes(validate(s, late))).toContain('outside-window');
   });
 
   test('outside the group time windows gives a warning (grade 3 on Wednesday)', () => {

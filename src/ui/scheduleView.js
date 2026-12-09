@@ -426,7 +426,7 @@ function renderHallGrid(ctx, hall, byEntry, {
     const tip = [`${teamName(state, e)} ${DAY_NAMES[e.day]} ${range(e)}`, ...(v ? [...v.errors, ...v.warnings] : [])].join('\n');
     const el = place(e, cls, [
       h('b', {}, `${marks ? marks + ' ' : ''}${teamName(state, e)}`),
-      h('small', {}, `${range(e)}${e.kind === 'extra' ? ' (extra)' : ''}`),
+      h('small', {}, `${range(e)}${e.kind === 'extra' ? (e.largeGroup ? ' (extra, stor grupp)' : ' (extra)') : ''}`),
     ], {
       title: tip,
       style: color ? { background: color, color: textColorOn(color) } : {},

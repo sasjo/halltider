@@ -22,6 +22,7 @@ import {
   fitsAny,
   primaryWindows,
   breaksWeekendRule,
+  earlyCount,
   longestRun,
   maxDaysInRow,
 } from './validate.js';
@@ -343,6 +344,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
   }
 
   const overOf = (m) => Math.max(0, longestRun(new Set((byTeam.get(m.id) ?? []).map((x) => x.day))) - maxDaysInRow(policy, m.required));
+  const earlyOverOf = (m) => Math.max(0, earlyCount(m.group, byTeam.get(m.id) ?? []) - (m.group.earlyLimit?.maxSessions ?? Infinity));
   const perDayOk = (id) => {
     const c = new Map();
     for (const x of byTeam.get(id) ?? []) {
@@ -356,7 +358,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     // movable sessions and their possible slots (static: window, hall hours, grid, weekend rule)
   const movable = [];
   for (const e of entries) {
-    if (e.locked || !e.teamId || !e.tiers || !(e.kind === 'policy' || e.kind === 'extra')) continue;
+    if (e.locked || !e.teamId || !e.tiers || e.largeGroup || !(e.kind === 'policy' || e.kind === 'extra')) continue;
     const m = meta.get(e.teamId);
     if (!m?.group) continue;
     const hall = halls.get(e.hall);
@@ -391,7 +393,11 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     );
   }
   const overBefore = new Map();
-  for (const m of meta.values()) overBefore.set(m.id, overOf(m));
+  const earlyBefore = new Map();
+  for (const m of meta.values()) {
+    overBefore.set(m.id, overOf(m));
+    if (m.group) earlyBefore.set(m.id, earlyOverOf(m));
+  }
 
     // score cache
   const dayCache = new Map();
@@ -453,6 +459,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     for (const m of teams) {
       if (!perDayOk(m.id)) return false;
       if (overOf(m) > overBefore.get(m.id)) return false;
+      if (earlyOverOf(m) > earlyBefore.get(m.id)) return false;
     }
     return true;
   }
