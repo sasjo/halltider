@@ -74,15 +74,26 @@ test('seed data 2026/27 with empty schedule does not throw', () => {
 });
 
 const md = readFileSync(new URL('../docs/halltidspolicy.md', import.meta.url), 'utf8');
+const appendix = readFileSync(new URL('../docs/fordelningsregler.md', import.meta.url), 'utf8');
+
+test('the policy PDF is at most two pages, and the appendix starts on a page of its own', () => {
+  const n = buildPolicyPdf(md, { logoDataUrl }).getNumberOfPages();
+  expect(n).toBeLessThanOrEqual(2);
+  const doc = buildPolicyPdf(md, { logoDataUrl, appendix });
+  expect(doc.getNumberOfPages()).toBeGreaterThan(n);
+  const page = (i) => doc.internal.pages[i].join('\n');
+  expect(page(n)).not.toContain('Bilaga:');
+  expect(page(n + 1)).toContain('Bilaga:');
+});
 
 test('policy PDF contains headings but no raw markdown', () => {
-  const doc = buildPolicyPdf(md);
+  const doc = buildPolicyPdf(md, { appendix });
   expect(doc.getNumberOfPages()).toBeGreaterThan(1);
   expect(doc.internal.pageSize.getWidth()).toBeLessThan(doc.internal.pageSize.getHeight());
   const t = text(doc);
   expect(t).toContain('Halltidspolicy');
-  expect(t).toContain('Grundprinciper');
-  expect(t).toContain('Tider per');
+  expect(t).toContain('Policytider');
+  expect(t).toContain('Preciseringar per');
   expect(t).toContain('Att avst');
   expect(t).not.toMatch(/\*\*[^*\s)][^*]*\*\*/); // no raw bold pairs
   expect(t).not.toContain('|---');
@@ -107,9 +118,6 @@ test('footnote asterisks are kept and bold is parsed', () => {
   expect(t).toContain('(** Dubbel');
   expect(t).toContain('(* x)');
   expect(t).not.toMatch(/\*\*fet|fet\*\*/);
-  const full = text(buildPolicyPdf(md));
-  expect(full).toContain('(* Helplan');
-  expect(full).toContain('(** Sektionsstyrelsen');
 });
 
 test('schedule PDF with logo does not throw', () => {

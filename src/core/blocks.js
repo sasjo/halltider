@@ -1,4 +1,4 @@
-// Main day per gender and training blocks (section 3 "Önskemål" in docs/halltidspolicy.md).
+// Main day per gender and training blocks (section 3 "Önskemål" in docs/fordelningsregler.md).
 //
 // Preferences are weighed lexicographically, in this order:
 //  1. Hard rules and policy (clashes, hall hours, time windows, max sessions/day, weekend rule,

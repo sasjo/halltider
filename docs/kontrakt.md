@@ -5,7 +5,7 @@ Datamodellen beskrivs i `src/core/model.js`, och policyn ligger i `policy/policy
 ## `src/core/generator.js` (+ `src/core/validate.js`)
 
 ```js
-// Steg 1: genererar grundschemat enligt policyn (avsnitt 3 i halltidspolicy.md): bara policytider och öppen verksamhet.
+// Steg 1: genererar grundschemat enligt policyn (avsnitt 3 i fordelningsregler.md): bara policytider och öppen verksamhet.
 // Låsta pass i state.schedule (locked: true) och state.lockedBookings behålls orörda.
 // Samma seed ger alltid samma resultat.
 generate(state, { seed: number }) => {

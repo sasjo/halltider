@@ -1,4 +1,4 @@
-// PDF of the hall-time policy (markdown) in A4 portrait.
+// PDF of the hall-time policy (markdown) in A4 portrait, optionally with the appendix.
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { marked } from 'marked';
@@ -44,8 +44,9 @@ function inlineText(tok, { breaks = false } = {}) {
 
 /**
  * Builds the policy PDF. `logoDataUrl` (PNG as data URL) is optional; without it no logo is drawn.
+ * `appendix` (markdown) is optional and starts on a new page with its own title.
  */
-export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
+export function buildPolicyPdf(markdown, { logoDataUrl, appendix } = {}) {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
@@ -187,6 +188,12 @@ export function buildPolicyPdf(markdown, { logoDataUrl } = {}) {
   }
 
   render(marked.lexer(markdown ?? ''));
+  if (appendix) {
+    doc.addPage();
+    y = M;
+    first = true;
+    render(marked.lexer(appendix));
+  }
 
   const n = doc.getNumberOfPages();
   for (let p = 1; p <= n; p++) {

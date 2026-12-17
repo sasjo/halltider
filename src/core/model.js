@@ -161,7 +161,7 @@ function sortGrade(team, state) {
 /** Comparator: youngest first, girls before boys (F < P < X), then name. Does not change state.teams. */
 /**
  * Gender ('F' or 'P') that picks first when a girls' and a boys' team in the same grade pick in the same round.
- * They take turns: girls in seasons starting an odd year, boys in even years (policy section 3, step 4).
+ * They take turns: girls in seasons starting an odd year, boys in even years (docs/fordelningsregler.md section 3, step 4).
  * A saved policy without the setting gets the same rule.
  */
 export function firstPickGender(policy, seasonStartYear) {

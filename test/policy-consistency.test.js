@@ -1,14 +1,17 @@
-// Checks that policy.json (which drives the app) and the policy text say the same thing.
+// Checks that policy.json (which drives the app), the policy and its appendix say the same thing.
 import { test, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import policy from '../policy/policy.json';
 
-const md = readFileSync(new URL('../docs/halltidspolicy.md', import.meta.url), 'utf8');
-const row = (name) => md.split('\n').find((l) => l.startsWith(`| ${name} |`));
+const read = (name) => readFileSync(new URL(`../docs/${name}.md`, import.meta.url), 'utf8');
+const short = read('halltidspolicy'); // what the teams are entitled to
+const md = read('fordelningsregler'); // the appendix: details and exceptions
+const row = (name) => short.split('\n').find((l) => l.startsWith(`| ${name} |`));
 const g = (id) => policy.groups.find((x) => x.id === id);
 
 test('squad limit for full court', () => {
-  expect(md).toContain(`minst ${policy.fullCourtMinSquad} spelare`);
+  expect(short).toContain(`minst ${policy.fullCourtMinSquad} spelare`);
+  expect(md).toContain(`färre än ${policy.fullCourtMinSquad} spelare`);
 });
 
 test.each([
@@ -16,25 +19,29 @@ test.each([
   ['Åk 3', 'ak3'],
   ['Åk 4–6', 'ak4-6'],
   ['Åk 7', 'ak7'],
-  ['Åk 8', 'ak8'],
-  ['Åk 9', 'ak9'],
-])('%s: number of trainings and length', (name, id) => {
-  expect(row(name)).toContain(`${g(id).sessions} × ${g(id).minutes} min`);
+  ['Åk 8–9', 'ak8'],
+  ['Åk 8–9', 'ak9'],
+])('%s (%s): number of trainings and length', (name, id) => {
+  expect(row(name)).toContain(`| ${name} | ${g(id).sessions} |`);
+  expect(short).toContain(`Varje träning är ${g(id).minutes} minuter.`);
 });
 
 test('upper secondary/senior: 2 or 3', () => {
-  expect(row('Gymnasie/senior')).toContain(`${g('senior').sessionsOptions.join(' eller ')} × 60 min`);
+  expect(row('Gymnasie/senior')).toContain(`| ${g('senior').sessionsOptions.join(' eller ')}, styrelsen beslutar |`);
+  expect(g('senior').minutes).toBe(60);
 });
 
 test('the weekend rule: no weekend at all for teams with 1–2 trainings', () => {
   expect(policy.weekendRule).toEqual({ days: ['sat', 'sun'], appliesToTeamsWithMaxSessions: 2 });
-  expect(md).toContain('Lag med 1–2 träningar per vecka får **inga tider på helger**');
-  expect(md).toContain('Helgtider, även söndag kväll, går bara till lag med 3 eller fler träningar.');
+  expect(md).toContain('Lag med 1–2 träningar per vecka får inga tider på helger');
+  expect(md).toContain('Regeln gäller även söndag kväll.');
+  expect(short).toContain('Helgtider går bara till lag med minst 3 träningar i veckan.');
 });
 
 test('main day per gender', () => {
   expect(policy.genderMainDays).toEqual({ F: ['mon'], P: ['tue'] });
   expect(md).toContain('Flicklagen har **måndag** och pojklagen **tisdag** som huvuddag');
+  expect(short).toContain('samlar vi flicklagen på måndagar och pojklagen på tisdagar');
 });
 
 test('girls and boys in the same grade take turns picking first', () => {
@@ -53,15 +60,17 @@ test('grade 3: Monday, Tuesday or Friday 17–18', () => {
 
 test('grades 4–6: at most one of the sessions 16–17', () => {
   expect(g('ak4-6').earlyLimit).toEqual({ from: '16:00', to: '17:00', maxSessions: 1 });
-  expect(row('Åk 4–6')).toContain('Högst en av tiderna 16–17');
+  expect(md).toContain('**Åk 4–6.** Högst en av tiderna får vara 16–17.');
 });
 
 test('grade 8: 3 × 60 with one full court, no 90 minutes; grade 9 and senior keep 90 minutes', () => {
   expect(g('ak8').longSessions).toBeUndefined();
   expect(g('ak8').fullCourtSessions).toBe(1);
   expect(g('ak8').fullCourtWindows).toEqual(g('ak9').fullCourtWindows);
-  expect(row('Åk 8')).toContain('3 × 60 min | Sundis, varav 1 helplan*');
-  expect(row('Åk 8')).not.toContain('90');
+  expect(row('Åk 8–9')).toContain('| 3 | Sundis, varav 1 på helplan |');
+  expect(md).toContain('**Åk 8.** Helplan 21–22 på en vardag.\n');
+  expect(md).toContain('Önskvärt är 2 × 90 + 1 × 60 min.');
+  expect(short).toContain('förlängs träningar till 90 minuter för åk 9 och äldre');
   for (const id of ['ak9', 'senior']) expect(g(id).longSessions).toEqual({ count: 2, minutes: 90 });
   expect(md).toContain('Två av passen förlängs till 90 min, för åk 9 och äldre');
 });
@@ -99,9 +108,8 @@ test('grades 7–9: preferably after 18, otherwise before 18 (Friday first)', ()
     expect(g(id).fallbackWindows.every((w) => w.from === '16:00' && w.to === '18:00'), id).toBe(true);
     expect(g(id).fallbackWindows[0].days, id).toEqual(['fri']);
   }
-  for (const name of ['Åk 7', 'Åk 8', 'Åk 9']) expect(row(name)).toContain('I första hand efter 18');
-  expect(md).toContain('"I första hand efter 18" betyder att laget får tid före 18 om det inte ryms efter 18, i första hand fredag 16–18.');
-  expect(md).not.toContain('I första hand efter 19');
+  for (const name of ['Åk 7', 'Åk 8–9']) expect(row(name)).toContain('Helst efter 18');
+  expect(md).toContain('**Helst efter 18** betyder att laget får tid före 18 om det inte ryms efter 18, i första hand fredag 16–18.');
 });
 
 test('grades 7–9: the generator tries after 19 first, since 18–19 is shared with grades 4–6', () => {
@@ -111,7 +119,7 @@ test('grades 7–9: the generator tries after 19 first, since 18–19 is shared 
 
 test('grades 4–6: the Monday or Tuesday session before 18, the Friday session before 19', () => {
   expect(g('ak4-6').sessionWindows[0]).toEqual([{ days: ['mon', 'tue'], to: '18:00' }]);
-  expect(row('Åk 4–6')).toContain('En tid måndag eller tisdag före 18, en tid fredag före 19. Högst en av tiderna 16–17');
+  expect(row('Åk 4–6')).toContain('Måndag eller tisdag före 18, och fredag före 19');
 });
 
 test('Sunderbyskolan: preschool class–grade 2 first, then extra time oldest first, as in Sundis', () => {
@@ -129,7 +137,7 @@ test('the draw in Sundis: late times before early ones', () => {
 
 test('grade 7: at most one session before 18', () => {
   expect(g('ak7').earlyLimit).toEqual({ to: '18:00', maxSessions: 1 });
-  expect(row('Åk 7')).toContain('I första hand efter 18. Högst en tid före 18');
+  expect(md).toContain('**Åk 7.** Högst en tid får vara före 18.');
 });
 
 test('waiving sessions: the board sets the sessions in Sundis from the team\'s total training per week', () => {
@@ -143,4 +151,16 @@ test('registration covers merged teams and several facilities', () => {
 test('two steps: the base schedule is settled before the extra time and is not changed by it', () => {
   expect(md).toContain('**Grundschemat fastställs först.**');
   expect(md).toContain('Ingen policytid flyttas för att ge plats för en extratid.');
+  expect(short).toContain('En extratid flyttar aldrig någon annans policytid.');
+});
+
+test('the policy is short and points to the appendix; teams are given times, they do not choose', () => {
+  expect(short.split(/\s+/).length).toBeLessThan(600);
+  expect(short).toContain('Detaljer och undantag finns i bilagan Fördelningsregler.');
+  expect(short).toContain('Lagen väljer inte själva');
+  expect(md).toMatch(/^# Bilaga: Fördelningsregler/);
+});
+
+test('the age group table is only in the policy, so there is one place to change it', () => {
+  expect(md).not.toMatch(/^\|/m);
 });

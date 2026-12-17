@@ -1,4 +1,4 @@
-// Schedule generator following the hall-time policy (section 3 in docs/halltidspolicy.md).
+// Schedule generator following the hall-time policy (section 3 in docs/fordelningsregler.md).
 //
 // Two steps, so that it is always clear what is policy time and what is extra time:
 //

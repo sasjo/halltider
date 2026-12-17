@@ -1,6 +1,6 @@
 # Halltider – BYN Basket
 
-Webbapp för att ta fram halltidsschema för Sunderby SK Basket utifrån halltidspolicyn ([docs/halltidspolicy.md](docs/halltidspolicy.md)).
+Webbapp för att ta fram halltidsschema för Sunderby SK Basket utifrån halltidspolicyn ([docs/halltidspolicy.md](docs/halltidspolicy.md)). Detaljer och undantag finns i bilagan ([docs/fordelningsregler.md](docs/fordelningsregler.md)).
 
 ## Kom igång
 
@@ -37,13 +37,13 @@ Tänk på att:
    - **Ändra längd**: dra i ett passs nederkant, eller använd "−30 min" / "+30 min" i fältet för markerat pass.
    - **Halvplan eller helplan**: markera ett pass i en hall med två planhalvor och välj "Gör till helplan", "Halva A" eller "Halva B".
 5. **Exportera JSON** för att spara arbetet, t.ex. till nästa säsong. **Importera JSON** för att fortsätta. Appen sparar även automatiskt i webbläsaren.
-6. **Ladda ned schema (PDF)** och **Policy → Ladda ned policy (PDF)** eller **Skriv ut**.
+6. **Ladda ned schema (PDF)** och **Policy → Ladda ned policy (PDF)**, med eller utan bilagan, eller **Skriv ut**.
 
 ## Struktur
 
-- `policy/policy.json`: policyns regler i maskinläsbar form. Ett test kontrollerar att den stämmer med policytexten.
+- `policy/policy.json`: policyns regler i maskinläsbar form. Ett test kontrollerar att den stämmer med policyn och bilagan.
 - `data/sasong-2026-2027.json`: grunddata.
 - `src/core/`: datamodell, generator, validering och manuella ändringar, utan DOM.
 - `src/pdf/`: PDF-export.
 - `src/ui/`: gränssnittet.
-- `docs/`: policy, beslutslogg, appplan och kontrakt mellan modulerna.
+- `docs/`: policy, bilaga med fördelningsregler, beslutslogg, appplan och kontrakt mellan modulerna.
