@@ -172,7 +172,7 @@
       "birthYears": [
         2020
       ],
-      "squadSize": null
+      "squadSize": 25
     },
     {
       "id": "P20",
@@ -344,7 +344,9 @@
       ],
       "squadSize": 12,
       "sessions": 3,
-      "note": "Gymnasielag – antagit 3 träningar (styrelsebeslut). Truppstorlek är en platshållare – ange verkligt antal."
+      "declinedSessions": 2,
+      "declinesExtras": true,
+      "note": "Gymnasielag – antagit 3 träningar (styrelsebeslut). Avstår 2 träningar på grund av samträning med annan klubb. Truppstorlek är en platshållare – ange verkligt antal."
     },
     {
       "id": "Damlaget",
@@ -354,7 +356,9 @@
       "squadSize": 12,
       "group": "senior",
       "sessions": 2,
-      "note": "Truppstorlek är en platshållare – ange verkligt antal."
+      "declinedSessions": 1,
+      "declinesExtras": true,
+      "note": "Avstår 1 av 2 träningar. Truppstorlek är en platshållare – ange verkligt antal."
     }
   ],
   "schedule": [],

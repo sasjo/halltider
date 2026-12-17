@@ -197,8 +197,15 @@ describe('seed data 2026/27: main day and blocks', () => {
     }
   });
 
+  test('few sessions on the wrong main day, also counting the older teams', () => {
+    expect(blockReport(state, best.schedule).mainDayViolations).toBeLessThanOrEqual(4);
+  });
+
   test('clearly fewer sessions on the wrong main day and broken blocks than before the improvement', () => {
-    const r = blockReport(state, best.schedule);
+    // The baseline was measured with every team taking all its sessions, so compare with the same demand.
+    const full = normalizeState(structuredClone(seedData));
+    for (const t of full.teams) delete t.declinedSessions;
+    const r = blockReport(full, generateVariants(full, { count: 10 })[0].schedule);
     // 11 → 7 and 12 → 9. Fewer than 7 on the wrong main day is only possible if open activities on Sunday evening
     // are pushed out (tier 1); Mon/Tue 16–18 is full, so one girls' team in grades 3–6 must train on Tuesday.
     // The draw takes the latest time on the chosen day, which leaves fewer ways to avoid gender switches.

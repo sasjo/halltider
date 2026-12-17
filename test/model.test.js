@@ -121,6 +121,19 @@ describe('state (JSON file)', () => {
     expect(s.swaps).toEqual([]);
   });
 
+  test('seed data: F20 has 25 players', () => {
+    expect(normalizeState(seed).teams.find((t) => t.id === 'F20').squadSize).toBe(25);
+  });
+
+  test('seed data: Damlaget waives one session and P09/10 two, and neither wants extra time', () => {
+    const s = normalizeState(seed);
+    for (const [id, sessions, declinedSessions] of [['Damlaget', 2, 1], ['P09/10', 3, 2]]) {
+      const t = s.teams.find((x) => x.id === id);
+      expect(t).toMatchObject({ sessions, declinedSessions, declinesExtras: true });
+      expect(requiredSessions(t, groupOf(t, s.policy, s.seasonStartYear))).toBe(1);
+    }
+  });
+
   test('serializing and reading back gives the same state', () => {
     const s = normalizeState(seed);
     expect(normalizeState(JSON.parse(serializeState(s)))).toEqual(s);

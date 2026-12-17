@@ -620,15 +620,24 @@ describe('the base schedule has policy sessions and open activities only', () =>
 });
 
 describe('extra time never changes the base schedule', () => {
-  // This season's policy sessions fill Sundis, so two teams are left out to make room for extra time.
+  // Two teams are left out to make plenty of room for extra time.
   const roomySeed = () => {
     const s = loadSeedState();
     s.teams = s.teams.filter((t) => !['P09/10', 'F10'].includes(t.id));
     return s;
   };
 
-  test('seed data: the policy sessions fill Sundis in the best base schedule, so no extra time is suggested', () => {
+  test('seed data: the waived sessions leave room for extra time, but not for the teams that declined it', () => {
     const s = loadSeedState();
+    s.schedule = generateVariants(s, { count: 10 })[0].schedule;
+    const extra = extraEntries(suggestExtraVariants(s, { count: 10 })[0].schedule);
+    expect(extra.length).toBeGreaterThan(0);
+    expect(extra.filter((e) => ['Damlaget', 'P09/10'].includes(e.teamId))).toEqual([]);
+  });
+
+  test('no extra time is suggested when the policy sessions fill Sundis (seed data without waived sessions)', () => {
+    const s = loadSeedState();
+    for (const t of s.teams) { delete t.declinedSessions; delete t.declinesExtras; }
     s.schedule = generateVariants(s, { count: 1 })[0].schedule;
     for (const v of suggestExtraVariants(s, { count: 10 })) expect(extraEntries(v.schedule)).toEqual([]);
   });
