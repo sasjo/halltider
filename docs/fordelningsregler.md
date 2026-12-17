@@ -1,6 +1,6 @@
 # Bilaga: Fördelningsregler
 
-*Bilaga till halltidspolicyn. Policyn anger vad lagen har rätt till. Bilagan beskriver detaljer och undantag, och är till för arbetsgruppen, halltidsansvarig och den som vill veta exakt hur ett schema tas fram.*
+*Bilaga till halltidspolicyn. Bilagan antas av sektionsstyrelsen tillsammans med policyn. Policyn anger vad lagen har rätt till. Bilagan beskriver detaljer och undantag, och är till för arbetsgruppen, halltidsansvarig och den som vill veta exakt hur ett schema tas fram.*
 
 ## 1. Begrepp och principer
 

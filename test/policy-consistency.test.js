@@ -154,6 +154,11 @@ test('two steps: the base schedule is settled before the extra time and is not c
   expect(short).toContain('En extratid flyttar aldrig någon annans policytid.');
 });
 
+test('the board adopts both the policy and the appendix', () => {
+  expect(short).toContain('Sektionsstyrelsen antar både policyn och bilagan Fördelningsregler.');
+  expect(md).toContain('Bilagan antas av sektionsstyrelsen tillsammans med policyn.');
+});
+
 test('the policy is short and points to the appendix; teams are given times, they do not choose', () => {
   expect(short.split(/\s+/).length).toBeLessThan(600);
   expect(short).toContain('Detaljer och undantag finns i bilagan Fördelningsregler.');

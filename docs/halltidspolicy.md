@@ -1,6 +1,6 @@
 # Halltidspolicy – Sunderby SK Basket
 
-*Förslag från arbetsgruppen. Policyn ska gälla från säsong 2027/2028 efter beslut i sektionsstyrelsen och ersätter då policyn som antogs 2019-05-06.*
+*Förslag från arbetsgruppen. Sektionsstyrelsen antar både policyn och bilagan Fördelningsregler. Efter beslutet gäller de från säsong 2027/2028 och ersätter policyn som antogs 2019-05-06.*
 
 Sektionen äger halltiderna och lånar ut dem till lagen en säsong i taget. Policyn beskriver vilka tider lagen har rätt till och hur tiderna fördelas. Detaljer och undantag finns i bilagan Fördelningsregler.
 

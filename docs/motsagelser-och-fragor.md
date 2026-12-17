@@ -58,6 +58,7 @@ Arbetsgruppen tog ställning 2026-12-02. Besluten är införda i `halltidspolicy
 | R22 | Revidering december 2026: halltidsansvarig och schemautkast | Sektionsstyrelsen utser en halltidsansvarig, förslagsvis en styrelseledamot, som bör kunna boka och avboka i RBOK. Inför halltidsmötet utser styrelsen en arbetsgrupp på högst 4 personer, där halltidsansvarig ingår, som gör utkastet enligt policyn. |
 | R23 | Två steg: grundschema, sedan extratider | Generatorn gör först ett grundschema med bara policytider och öppen verksamhet, som låses. Extratiderna läggs ovanpå i ett andra steg, av appen enligt turordningen eller för hand, och flyttar aldrig grundschemat. En förlängning till 90 min och en extra helplan blir egna pass märkta som extratid. Därmed syns det i efterhand vad som är policytid och extratid, i vilken ordning extratiderna delades ut och vad som ändrats sedan grundschemat låstes. Nackdelen är att färre pass kan förlängas, eftersom grundschemat inte anpassas för det. |
 | R24 | Kort policy med bilaga | Schemagruppen tyckte att policyn var för lång. Policyn beskriver nu kort vad lagen har rätt till och hur tiderna fördelas. Detaljer och undantag har flyttats till bilagan `fordelningsregler.md`. Reglerna är desamma. Ordet "väljer" är borttaget, eftersom lagen får tider enligt reglerna och inte väljer själva. |
+| R25 | Vem antar bilagan? | Sektionsstyrelsen antar både policyn och bilagan. Bilagan avgör bland annat turordningen för extratider och är därför en del av beslutet. |
 
 ## C. Kapacitet
 
