@@ -22,7 +22,7 @@ generateVariants(state, { count: number, baseSeed?: number }) => Result[]
 // Kontrollerar ett schema mot hårda krav och policy. Används efter manuella ändringar.
 validate(state, schedule) => Violation[]
 // Violation = { entryId?: string, teamId?: string, severity: 'error'|'warning', code: string, message: string (svenska) }
-// error: krock (två pass på samma halvplan), utanför hallens tider, mer än 1 pass/dag.
+// error: krock (två pass på samma halvplan), utanför hallens tider, mer än 1 träning/dag (pass direkt efter varandra i samma hall räknas som en träning).
 // warning: avvikelse från policyn (fel tidsfönster, helgtid, för många pass 16–17 i åk 4–6, dagar i rad, för få pass ...).
 
 // Policyuppfyllelse per lag.

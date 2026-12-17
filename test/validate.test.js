@@ -96,7 +96,7 @@ describe('validate', () => {
 
   test('more than one session per day is an error', () => {
     const s = mkState({});
-    const sch = [...goodSchedule(), e('A9', 'wed', '20:00', '21:00', 'B')];
+    const sch = [...goodSchedule(), e('A9', 'wed', '21:00', '22:00', 'B')];
     const v = errors(validate(s, sch));
     expect(codes(v)).toContain('max-per-day');
     expect(v.find((x) => x.code === 'max-per-day').teamId).toBe('A9');
@@ -158,12 +158,73 @@ describe('validate', () => {
     expect(v[0].message).toBe('P13 har 2 pass före 18 (högst 1)');
   });
 
-  test('extra session for a very large group: weekend morning in Sundis gives no warning', () => {
-    const s = mkState({});
-    const sch = [...goodSchedule(), e('T3', 'sun', '09:00', '10:00', 'A', { kind: 'extra', largeGroup: true })];
-    expect(validate(s, sch)).toEqual([]);
-    const late = [...goodSchedule(), e('T3', 'sun', '19:00', '20:00', 'A', { kind: 'extra', largeGroup: true })];
-    expect(codes(validate(s, late))).toContain('outside-window');
+  describe('very large groups (preschool class–grade 2) moved by hand to Sundis', () => {
+    const big = (squadSize) => {
+      const s = mkState({});
+      s.teams.push({ id: 'F1', name: 'F19', gender: 'F', birthYears: [2019], squadSize });
+      return s;
+    };
+    const check = (squadSize, ...args) => validate(big(squadSize), [...goodSchedule(), e('F1', ...args)]);
+
+    test('more than 20 players: a half court on a weekday before 19 gives no warning', () => {
+      expect(check(21, 'tue', '18:00', '19:00', 'A')).toEqual([]);
+    });
+
+    test('20 players or an unknown squad: warning that says what is needed', () => {
+      for (const n of [20, null]) {
+        const v = check(n, 'tue', '18:00', '19:00', 'A');
+        expect(codes(v)).toEqual(['wrong-hall']);
+        expect(v[0].message).toContain('fler än 20 spelare');
+      }
+    });
+
+    test('after 19, weekends and full court give a warning', () => {
+      expect(codes(check(30, 'wed', '20:00', '21:00', 'A'))).toEqual(['outside-window']);
+      expect(codes(check(30, 'sat', '10:00', '11:00', 'A'))).toContain('weekend');
+      expect(codes(check(30, 'wed', '17:00', '18:00', 'full'))).toEqual(['full-court']);
+    });
+  });
+
+  describe('two sessions back to back on the same day count as one training', () => {
+    const without = (id, day) => goodSchedule().filter((x) => !(x.teamId === id && x.day === day));
+
+    test('30 min half court followed by 60 min full court gives no warnings', () => {
+      const s = mkState({});
+      const sch = [...without('A9', 'mon'), e('A9', 'mon', '20:30', '21:00', 'A'), e('A9', 'mon', '21:00', '22:00', 'full')];
+      expect(validate(s, sch)).toEqual([]);
+    });
+
+    test('also when the second part starts on a half hour, or one part is extra time', () => {
+      const s = mkState({});
+      const sch = [...without('A9', 'mon'), e('A9', 'mon', '20:00', '20:30', 'A'), e('A9', 'mon', '20:30', '21:30', 'full', { kind: 'extra' })];
+      expect(validate(s, sch)).toEqual([]);
+    });
+
+    test('also when the group has no 90-minute sessions', () => {
+      const s = mkState({});
+      const sch = [...goodSchedule(), e('A7', 'thu', '18:30', '19:00', 'A')];
+      expect(validate(s, sch)).toEqual([]);
+    });
+
+    test('a gap between the sessions, or different halls, is still an error', () => {
+      const s = mkState({});
+      expect(codes(validate(s, [...goodSchedule(), e('A9', 'wed', '20:30', '21:30', 'A')]))).toContain('max-per-day');
+      expect(codes(validate(s, [...goodSchedule(), e('A7', 'thu', '18:00', '19:00', 'full', { hall: 'sunderbyskolan', kind: 'extra' })]))).toContain('max-per-day');
+    });
+
+    test('two policy parts are one policy session, so a missing session still shows', () => {
+      const s = mkState({});
+      const sch = [...without('A7', 'tue'), e('A7', 'thu', '20:00', '20:30', 'A')];
+      expect(codes(validate(s, sch))).toContain('too-few-sessions');
+      expect(teamReport(s, sch).find((r) => r.teamId === 'A7')).toMatchObject({ policySessions: 2, status: 'missing' });
+    });
+
+    test('two parts 16–17 count once towards the early limit', () => {
+      const s = mkState({});
+      const sch = [...without('M5', 'mon'), e('M5', 'mon', '16:00', '16:30', 'A'), e('M5', 'mon', '16:30', '17:30', 'A')];
+      expect(codes(validate(s, sch))).not.toContain('early-limit');
+      expect(validate(s, sch)).toEqual([]);
+    });
   });
 
   test('outside the group time windows gives a warning (grade 3 on Wednesday)', () => {

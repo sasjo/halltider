@@ -430,14 +430,11 @@
     "ak3"
   ],
   "largeGroups": {
-    "maxPlayersPerSession": 20,
+    "moreThanPlayers": 20,
     "groups": [
-      "fsk-ak2",
-      "ak3",
-      "ak4-6"
+      "fsk-ak2"
     ],
     "hall": "sundis",
-    "minutes": 60,
     "windows": [
       {
         "days": [
@@ -446,13 +443,6 @@
           "wed",
           "thu",
           "fri"
-        ],
-        "to": "19:00"
-      },
-      {
-        "days": [
-          "sat",
-          "sun"
         ],
         "to": "19:00"
       }

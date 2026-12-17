@@ -71,11 +71,21 @@ test('extra full court only for grade 7', () => {
   expect(md).toContain('2. Åk 7 får en helplan.');
 });
 
-test('very large groups: at most 20 per training, extra sessions before the extra time', () => {
-  expect(policy.largeGroups).toMatchObject({ maxPlayersPerSession: 20, groups: ['fsk-ak2', 'ak3', 'ak4-6'], hall: 'sundis', minutes: 60 });
-  expect(md).toContain('**Mycket stora grupper.** Högst 20 spelare per träning.');
-  expect(md).toContain('Ett lag i förskoleklass – åk 6 med fler än 20 spelare');
-  expect(md).toContain('före 19');
+test('very large groups: preschool class–grade 2 may move to a half court in Sundis, last of all', () => {
+  expect(policy.largeGroups).toEqual({
+    moreThanPlayers: 20, groups: ['fsk-ak2'], hall: 'sundis', windows: [{ days: ['mon', 'tue', 'wed', 'thu', 'fri'], to: '19:00' }],
+  });
+  expect(md).toContain('7. **Mycket stora grupper.** Ett lag i förskoleklass – åk 2 som bara tränar i Sunderbyskolan och har fler än 20 spelare i truppen erbjuds att flytta sin träning till en halvplan i Sundis i mån av plats.');
+  expect(md).toContain('vardagar före 19');
+  expect(md.indexOf('**Extratider i Sundis.**')).toBeLessThan(md.indexOf('**Mycket stora grupper.**'));
+  expect(md).not.toContain('Undantaget är extra tider');
+});
+
+test('process: hall-time manager and a working group that drafts the schedule', () => {
+  expect(md).toContain('**Halltidsansvarig.** Sektionsstyrelsen utser en halltidsansvarig, förslagsvis en styrelseledamot.');
+  expect(md).toContain('RBOK');
+  expect(md).toContain('en arbetsgrupp på högst 4 personer, där halltidsansvarig ingår');
+  expect(md).not.toMatch(/hallansvarig/i);
 });
 
 test('extra time: 90-minute extensions first, but after the preferences', () => {

@@ -8,12 +8,12 @@
 //     teams are moved to a fallback window first ("preferably after 18").
 //  5. Open activities at their given time if it is free.
 //  (2b) Extra time in Sunderbyskolan for teams that confirmed (oldest first, as in Sundis).
-//  5b. Extra sessions for very large young groups (policy.largeGroups), youngest first.
 //  6. Extra time in Sundis according to policy.extraOrder, one slot at a time, round by round:
 //     first all 90-minute extensions, then extra full court and further sessions.
 //  7. Local search (src/core/blocks.js): unlocked sessions are moved and swapped between teams to keep
 //     teams together by gender (main day) and age (training blocks), without affecting any hard rule,
 //     any time window or the number of sessions.
+// Very large young groups (policy.largeGroups) are moved to Sundis by hand afterwards, not by the generator.
 //
 // Where several slots are valid, one is picked with seeded randomness, weighted towards slots that give a better
 // score (greedy with randomness). The same seed always gives the same result.
@@ -31,6 +31,7 @@ import {
   teamMeta,
   breaksWeekendRule,
   earlyCount,
+  trainingsOf,
   longestRun,
   maxDaysInRow,
   teamReport,
@@ -197,12 +198,12 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
 
     /**
      * All valid slots for the team in the windows (hard rules). With allowBlockers also slots with a movable session
-     * in the way. With largeGroup (extra session for a very large group) the weekend rule and earlyLimit do not apply.
+     * in the way.
      */
-  function slotCandidates(tm, windows, mode, minutes, { hallId = tm.group.hall, allowBlockers = false, largeGroup = false } = {}) {
+  function slotCandidates(tm, windows, mode, minutes, { hallId = tm.group.hall, allowBlockers = false } = {}) {
     const hall = halls.get(hallId);
     if (!hall) return [];
-    const el = largeGroup ? null : tm.group.earlyLimit;
+    const el = tm.group.earlyLimit;
     const earlyFull = el && hallId === tm.group.hall
       && earlyCount(tm.group, entries.filter((e) => e.teamId === tm.id)) >= el.maxSessions;
     const elFrom = earlyFull && el.from ? parseTime(el.from) : 0;
@@ -219,7 +220,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
           const lo = Math.max(parseTime(av.from), w.from ? parseTime(w.from) : 0);
           const hi = Math.min(parseTime(av.to), w.to ? parseTime(w.to) : 24 * 60);
           for (let s = Math.ceil(lo / step) * step; s + minutes <= hi; s += step) {
-            if (!largeGroup && breaksWeekendRule(policy, tm.required, day, s)) continue;
+            if (breaksWeekendRule(policy, tm.required, day, s)) continue;
             if (earlyFull && s < elTo && elFrom < s + minutes) continue;
             for (const half of halves) {
               const k = `${day}|${s}|${half}`;
@@ -358,7 +359,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     const lo = el.from ? parseTime(el.from) : 0;
     const hi = parseTime(el.to);
     const inEarly = (x) => x.f < hi && lo < x.t;
-    const early = entries.filter((x) => x.teamId === tm.id && !x.locked && !x.largeGroup && x.kind === 'policy'
+    const early = entries.filter((x) => x.teamId === tm.id && !x.locked && x.kind === 'policy'
       && x.tiers && x.hall === tm.group.hall && inEarly(x));
     for (const x of early) {
       const pos = { hall: x.hall, day: x.day, f: x.f, t: x.t, half: x.half };
@@ -466,15 +467,16 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     if (!hall) continue;
     addEntry({ id: e.id, hall: e.hall, day: e.day, f: parseTime(e.from), t: parseTime(e.to), half: e.half, teamId: e.teamId ?? null, kind: e.kind, locked: true, orig: e });
     if (e.activityId) lockedOpen.add(e.activityId);
-    const m = e.teamId && meta.get(e.teamId);
-    if (!m || !m.group || !isPolicy(e)) continue;
+  }
+  // Locked sessions back to back are one training and count as one policy session.
+  for (const tr of trainingsOf((state.schedule ?? []).filter((e) => e.locked && halls.has(e.hall)))) {
+    const m = meta.get(tr.teamId);
+    if (!m || !m.group || !tr.parts.some(isPolicy)) continue;
     const p = progress.get(m.id);
     p.count++;
-    if (e.half === 'full' && hall.halves === 2) p.full++;
+    if (halls.get(tr.hall).halves === 2 && tr.parts.some((e) => e.half === 'full')) p.full++;
     if (m.group.sessionWindows) {
-      const f = parseTime(e.from);
-      const t = parseTime(e.to);
-      let idx = m.group.sessionWindows.findIndex((ws, i) => !p.filled.has(i) && fitsAny(e.day, f, t, ws));
+      let idx = m.group.sessionWindows.findIndex((ws, i) => !p.filled.has(i) && fitsAny(tr.day, tr.f, tr.t, ws));
       if (idx < 0) idx = m.group.sessionWindows.findIndex((_, i) => !p.filled.has(i));
       if (idx >= 0) p.filled.add(idx);
     }
@@ -697,42 +699,6 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     for (const m of list) {
       const c = findSlot(m, [sbWindows], 'full', m.group.minutes, { hallId: sbHall });
       if (c) commit(m, c, 'extra', { tiers: [sbWindows] });
-    }
-  }
-
-    // ---------- step 5b: extra sessions for very large groups ----------
-  // At most maxPlayersPerSession per training: one extra session per training and started group of that size
-  // beyond the first. Taken from what is left in the hall before the extra time, youngest first, round by round.
-  // The weekend rule does not apply to them.
-
-  const lg = policy.largeGroups;
-  if (lg && halls.has(lg.hall)) {
-    const lgMode = halls.get(lg.hall).halves === 2 ? 'half' : 'full';
-    const wanted = new Map();
-    for (const m of active) {
-      const n = m.team.squadSize;
-      if (!lg.groups.includes(m.group.id) || noExtras(m) || typeof n !== 'number' || n <= lg.maxPlayersPerSession) continue;
-      wanted.set(m.id, m.required * (Math.ceil(n / lg.maxPlayersPerSession) - 1));
-    }
-    const lgTeams = [...wanted.keys()].map((id) => meta.get(id)).sort(youngestFirst);
-    for (let round = 0; round < 100; round++) {
-      let any = false;
-      for (const m of lgTeams) {
-        if (!(wanted.get(m.id) > 0)) continue;
-        const minutes = lg.minutes ?? m.group.minutes;
-        const opts = { hallId: lg.hall, largeGroup: true };
-        // Preferably without consecutive days; the group is split, so it is allowed if nothing else is free.
-        const c = findSlot(m, [lg.windows], lgMode, minutes, { ...opts, filter: (x) => !breaksConsecutive(m, x.day) })
-          ?? findSlot(m, [lg.windows], lgMode, minutes, opts);
-        if (!c) {
-          wanted.set(m.id, 0);
-          continue;
-        }
-        commit(m, c, 'extra', { tiers: [lg.windows], largeGroup: true });
-        wanted.set(m.id, wanted.get(m.id) - 1);
-        any = true;
-      }
-      if (!any) break;
     }
   }
 
@@ -970,7 +936,6 @@ function toEntry(e) {
   if (e.label) out.label = e.label;
   if (e.activityId) out.activityId = e.activityId;
   if (e.extraFullCourt) out.extraFullCourt = true;
-  if (e.largeGroup) out.largeGroup = true;
   return out;
 }
 
@@ -985,7 +950,9 @@ export function scoreSchedule(state, schedule, unplaced = []) {
   const scorer = makeScorer(state);
   let score = 0;
   const policyCount = new Map();
-  for (const e of schedule) if (isPolicy(e)) policyCount.set(e.teamId, (policyCount.get(e.teamId) ?? 0) + 1);
+  for (const tr of trainingsOf(schedule)) {
+    if (tr.parts.some(isPolicy)) policyCount.set(tr.teamId, (policyCount.get(tr.teamId) ?? 0) + 1);
+  }
   for (const m of scorer.meta.values()) {
     if (!m.group) continue;
     score -= SCORE.missing * Math.max(0, m.required - (policyCount.get(m.id) ?? 0));

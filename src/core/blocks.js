@@ -21,6 +21,7 @@ import {
   halvesOf,
   fitsAny,
   primaryWindows,
+  trainingsOf,
   breaksWeekendRule,
   earlyCount,
   longestRun,
@@ -345,9 +346,12 @@ export function improveSchedule({ state, entries, rng, iterations }) {
 
   const overOf = (m) => Math.max(0, longestRun(new Set((byTeam.get(m.id) ?? []).map((x) => x.day))) - maxDaysInRow(policy, m.required));
   const earlyOverOf = (m) => Math.max(0, earlyCount(m.group, byTeam.get(m.id) ?? []) - (m.group.earlyLimit?.maxSessions ?? Infinity));
+  // Locked sessions directly after another locked session are part of the same training.
+  const continuation = new Set(trainingsOf(entries.filter((e) => e.locked)).flatMap((tr) => tr.parts.slice(1)));
   const perDayOk = (id) => {
     const c = new Map();
     for (const x of byTeam.get(id) ?? []) {
+      if (continuation.has(x)) continue;
       const v = (c.get(x.day) ?? 0) + 1;
       if (v > maxPerDay) return false;
       c.set(x.day, v);
@@ -358,7 +362,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     // movable sessions and their possible slots (static: window, hall hours, grid, weekend rule)
   const movable = [];
   for (const e of entries) {
-    if (e.locked || !e.teamId || !e.tiers || e.largeGroup || e.fixedByDraw || !(e.kind === 'policy' || e.kind === 'extra')) continue;
+    if (e.locked || !e.teamId || !e.tiers || e.fixedByDraw || !(e.kind === 'policy' || e.kind === 'extra')) continue;
     const m = meta.get(e.teamId);
     if (!m?.group) continue;
     const hall = halls.get(e.hall);

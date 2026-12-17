@@ -227,6 +227,20 @@ describe('seed data 2026/27', () => {
 // ---------- locked sessions ----------
 
 describe('locked sessions', () => {
+  test('two locked sessions back to back count as one policy session', () => {
+    const part = (id, from, to, half) => ({ id, hall: 'sundis', day: 'mon', from, to, half, teamId: 'A7', kind: 'policy', locked: true, manual: true });
+    const s = mkState({
+      halls: [sundis(every(['mon', 'tue', 'thu', 'fri'], '19:00', '22:00'))],
+      teams: [team('A7', 7, { declinesExtras: true })],
+      schedule: [part('p1', '19:00', '19:30', 'A'), part('p2', '19:30', '20:30', 'full')],
+    });
+    const r = generate(s, { seed: 1 });
+    const days = policyEntries(r.schedule, 'A7').map((e) => e.day);
+    expect(days.filter((d) => d === 'mon')).toHaveLength(2);
+    expect(new Set(days).size).toBe(3);
+    expect(r.report.find((x) => x.teamId === 'A7')).toMatchObject({ policySessions: 3, required: 3 });
+  });
+
   test('a locked team session is kept untouched and counts towards the policy', () => {
     const locked = {
       id: 'lock1', hall: 'sundis', day: 'thu', from: '16:00', to: '17:00', half: 'B',
@@ -796,60 +810,23 @@ test('groupOf for seed data matches expectations (sanity)', () => {
 // ---------- very large groups ----------
 
 describe('very large groups', () => {
-  const fsk = (id, extra = {}) => team(id, 1, { squadSize: 35, ...extra });
-  const halls = (sundisAvail) => [
-    sundis(sundisAvail),
-    schoolHall(every(['mon', 'tue', 'wed', 'thu', 'fri'], '16:00', '19:00')),
-  ];
-
-  test('more than 20 players: one extra session in Sundis per training and started 20 over the first 20', () => {
-    const s = mkState({
-      halls: halls(every(['mon', 'tue', 'wed', 'thu', 'fri'], '16:00', '19:00')),
-      teams: [fsk('F1'), team('T3', 3, { squadSize: 45 }), team('M5', 5, { squadSize: 25 }), team('M6', 6, { squadSize: 20, gender: 'P' })],
-    });
-    const r = generate(s, { seed: 1 });
-    const big = (id) => r.schedule.filter((e) => e.teamId === id && e.largeGroup);
-    expect(big('F1')).toHaveLength(1);
-    expect(big('T3')).toHaveLength(2);
-    expect(big('M5')).toHaveLength(2);
-    expect(big('M6')).toHaveLength(0);
-    for (const e of r.schedule.filter((x) => x.largeGroup)) {
-      expect(e).toMatchObject({ hall: 'sundis', kind: 'extra' });
-      expect(parseTime(e.to)).toBeLessThanOrEqual(parseTime('19:00'));
-    }
-    expect(r.report.filter((x) => x.status === 'missing')).toEqual([]);
+  const s = () => mkState({
+    halls: [sundis(every(['mon', 'tue', 'fri'], '16:00', '19:00')), schoolHall(every(['mon', 'tue', 'wed'], '16:00', '19:00'))],
+    teams: [team('F1', 1, { squadSize: 35 }), team('T3', 3, { squadSize: 45 })],
   });
 
-  test('the extra sessions may be on a weekend morning, as an exception from the weekend rule', () => {
-    const s = mkState({
-      halls: halls([{ day: 'sun', from: '09:00', to: '10:00' }]),
-      teams: [fsk('F1')],
-    });
-    const r = generate(s, { seed: 1 });
-    expect(r.schedule.filter((e) => e.largeGroup).map((e) => `${e.day} ${e.from}`)).toEqual(['sun 09:00']);
-    expect(validate(s, r.schedule)).toEqual([]);
+  test('the generator never moves them to Sundis or adds sessions: that is done by hand', () => {
+    const r = generate(s(), { seed: 1 });
+    expect(teamEntries(r.schedule, 'F1').map((e) => e.hall)).toEqual(['sunderbyskolan']);
+    expect(policyEntries(r.schedule, 'T3')).toHaveLength(1);
   });
 
-  test('they come before the extra time rounds', () => {
-    // The only free hour before 19 is Friday 16–17. Grade 7 could take it as extra time (fallback window),
-    // but the large group comes first. Grade 7 trains Mon/Tue/Thu 19–20.
-    const s = mkState({
-      halls: [
-        sundis([...every(['mon', 'tue', 'thu'], '19:00', '20:00'), { day: 'fri', from: '16:00', to: '17:00' }]),
-        schoolHall(every(['wed'], '16:00', '17:00')),
-      ],
-      lockedBookings: [{ id: 'friB', hall: 'sundis', day: 'fri', from: '16:00', to: '17:00', half: 'B', label: 'X', kind: 'other' }],
-      teams: [fsk('F1'), team('A7', 7)],
-    });
-    for (let seed = 1; seed <= 10; seed++) {
-      const r = generate(s, { seed });
-      expect(r.schedule.filter((e) => e.largeGroup).map((e) => `${e.teamId} ${e.day} ${e.from}`), `seed ${seed}`).toEqual(['F1 fri 16:00']);
-      expect(teamEntries(r.schedule, 'A7').filter((e) => e.kind === 'extra')).toEqual([]);
-    }
-  });
-
-  test('a team that declines extra time gets no extra sessions', () => {
-    const s = mkState({ halls: halls(every(['mon', 'tue'], '16:00', '19:00')), teams: [fsk('F1', { declinesExtras: true })] });
-    expect(generate(s, { seed: 1 }).schedule.filter((e) => e.largeGroup)).toEqual([]);
+  test('a session moved by hand to Sundis is kept and counts as the policy session', () => {
+    const st = s();
+    const moved = { id: 'm1', hall: 'sundis', day: 'tue', from: '18:00', to: '19:00', half: 'A', teamId: 'F1', kind: 'policy', locked: true, manual: true };
+    st.schedule = [moved];
+    const r = generate(st, { seed: 1 });
+    expect(teamEntries(r.schedule, 'F1')).toEqual([moved]);
+    expect(validate(st, r.schedule).filter((v) => v.teamId === 'F1')).toEqual([]);
   });
 });

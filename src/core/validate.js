@@ -1,7 +1,7 @@
 // Validation of a schedule against hard requirements and the policy, plus a policy report per team.
 // Also exports small helper functions that the generator reuses.
 
-import { DAYS, DAY_NAMES, parseTime, gradeOf, groupOf, requiredSessions, fullCourtEligible, startStep } from './model.js';
+import { DAYS, DAY_NAMES, parseTime, formatTime, gradeOf, groupOf, requiredSessions, fullCourtEligible, startStep } from './model.js';
 
 // ---------- helpers ----------
 
@@ -83,16 +83,55 @@ export function breaksWeekendRule(policy, trainings, day, from) {
   return trainings <= wr.appliesToTeamsWithMaxSessions && wr.days.includes(day) && from < before;
 }
 
+const minutesFrom = (e) => e.f ?? parseTime(e.from);
+const minutesTo = (e) => e.t ?? parseTime(e.to);
+
 /**
- * Number of the team's sessions (not extra sessions for very large groups) that overlap the group's earlyLimit
- * window { from?, to, maxSessions } (without `from`: everything before `to`).
+ * The teams' trainings: sessions directly after each other, in the same hall on the same day, are one training
+ * (e.g. 30 min on a half court followed by 60 min on the full court, when a schedule is adjusted by hand).
+ * Returns [{ teamId, hall, day, f, t, parts }]. Sessions without a team or with an invalid time are left out.
+ */
+export function trainingsOf(entries) {
+  const timed = [];
+  for (const e of entries) {
+    if (!e.teamId) continue;
+    try {
+      timed.push({ e, f: minutesFrom(e), t: minutesTo(e) });
+    } catch {
+      // invalid time: reported by validate
+    }
+  }
+  timed.sort((a, b) => a.f - b.f || a.t - b.t);
+  const out = [];
+  for (const { e, f, t } of timed) {
+    const tr = out.find((x) => x.teamId === e.teamId && x.hall === e.hall && x.day === e.day && x.parts.some((p) => minutesTo(p) === f));
+    if (tr) {
+      tr.parts.push(e);
+      tr.t = Math.max(tr.t, t);
+    } else {
+      out.push({ teamId: e.teamId, hall: e.hall, day: e.day, f, t, parts: [e] });
+    }
+  }
+  return out;
+}
+
+/** May the team move its session to a half court in the main hall (policy.largeGroups)? */
+export function mayMoveAsLargeGroup(policy, team, group) {
+  const lg = policy.largeGroups;
+  return Boolean(lg) && lg.groups.includes(group?.id) && typeof team.squadSize === 'number' && team.squadSize > lg.moreThanPlayers;
+}
+
+/**
+ * Number of the team's trainings that overlap the group's earlyLimit window { from?, to, maxSessions }
+ * (without `from`: everything before `to`). Sessions back to back count once.
  */
 export function earlyCount(group, entries) {
   const el = group?.earlyLimit;
   if (!el) return 0;
   const lo = el.from ? parseTime(el.from) : 0;
   const hi = parseTime(el.to);
-  return entries.filter((e) => e.hall === group.hall && !e.largeGroup && e.f < hi && lo < e.t).length;
+  const early = entries.filter((e) => e.hall === group.hall && e.f < hi && lo < e.t);
+  return early.filter((e) => !early.some((o) => o !== e && o.day === e.day && o.t === e.f)).length;
 }
 
 /** Longest run of consecutive days (Sunday → Monday counts as consecutive). */
@@ -118,7 +157,6 @@ export function maxDaysInRow(policy, trainings) {
 }
 
 const isPolicy = (e) => e.teamId && (e.kind === 'policy' || e.kind === undefined);
-const minutesOf = (e) => parseTime(e.to) - parseTime(e.from);
 const halfText = (e) => (e.half === 'full' ? 'helplan' : `halva ${e.half}`);
 
 function entryText(state, e, meta) {
@@ -162,6 +200,15 @@ export function validate(state, schedule = state.schedule) {
   const meta = teamMeta(state);
   const add = (severity, code, message, extra = {}) => out.push({ ...extra, severity, code, message });
 
+    // Sessions that are part of a training with several sessions back to back
+  const trainingsByTeam = new Map();
+  const combined = new Set();
+  for (const tr of trainingsOf(schedule)) {
+    if (!trainingsByTeam.has(tr.teamId)) trainingsByTeam.set(tr.teamId, []);
+    trainingsByTeam.get(tr.teamId).push(tr);
+    if (tr.parts.length > 1) for (const e of tr.parts) combined.add(e);
+  }
+
     // --- per session
   const valid = [];
   for (const e of schedule) {
@@ -189,7 +236,7 @@ export function validate(state, schedule = state.schedule) {
       add('error', 'outside-hall-hours', `${text} ligger utanför ${hall.name}s tider`, { entryId: e.id, teamId: e.teamId ?? undefined });
     }
     const step = startStep(hall);
-    if (e.teamId && step > (hall.slotMinutes ?? 30) && f % step !== 0) {
+    if (e.teamId && !combined.has(e) && step > (hall.slotMinutes ?? 30) && f % step !== 0) {
       const what = step === 60 ? 'på hel timme' : `på jämna ${step} minuter`;
       add('warning', 'start-time', `${text}: passen i ${hall.name} ska börja ${what}`, { entryId: e.id, teamId: e.teamId });
     }
@@ -236,9 +283,10 @@ export function validate(state, schedule = state.schedule) {
     const g = m.group;
     const trainings = m.required;
 
-        // max sessions per day
+        // max trainings per day (sessions back to back are one training)
+    const own = trainingsByTeam.get(m.id) ?? [];
     const perDay = new Map();
-    for (const e of entries) perDay.set(e.day, (perDay.get(e.day) ?? 0) + 1);
+    for (const tr of own) perDay.set(tr.day, (perDay.get(tr.day) ?? 0) + 1);
     for (const [day, n] of perDay) {
       if (n > policy.maxSessionsPerDay) {
         add('error', 'max-per-day', `${name} har ${n} pass på ${DAY_NAMES[day].toLowerCase()} (högst ${policy.maxSessionsPerDay} per dag)`, { teamId: m.id });
@@ -256,26 +304,31 @@ export function validate(state, schedule = state.schedule) {
       const hall = halls.get(e.hall);
       const text = entryText(state, e, meta);
 
-      if (!e.largeGroup && breaksWeekendRule(policy, trainings, e.day, f)) {
+      if (breaksWeekendRule(policy, trainings, e.day, f)) {
         const wr = policy.weekendRule;
         add('warning', 'weekend', wr.noTrainingBefore
           ? `${text}: lag med ${trainings} träningar ska inte ha helgtid före ${wr.noTrainingBefore}`
           : `${text}: lag med ${trainings} träningar ska inte ha helgtider`, { entryId: e.id, teamId: m.id });
       }
 
-      if (e.largeGroup && policy.largeGroups) {
-        // Extra session for a very large group: its own time windows in its own hall.
-        const lg = policy.largeGroups;
-        if (e.hall !== lg.hall || !fitsAny(e.day, f, t, lg.windows)) {
-          add('warning', 'outside-window', `${text} ligger utanför tiderna för extra pass till stora grupper`, { entryId: e.id, teamId: m.id });
-        }
-        continue;
-      }
-
       if (e.hall !== g.hall) {
-        if (isPolicy(e)) {
-          add('warning', 'wrong-hall', `${text}: policytiden ska ligga i ${halls.get(g.hall)?.name ?? g.hall}, inte ${hall?.name ?? e.hall} (tider där är extratider)`, { entryId: e.id, teamId: m.id });
+        if (!isPolicy(e)) continue;
+        const lg = policy.largeGroups;
+        const lgHall = Boolean(lg) && e.hall === lg.hall && lg.groups.includes(g.id);
+        if (lgHall && mayMoveAsLargeGroup(policy, m.team, g)) {
+          // A very large group moved by hand to the main hall: its own time windows, half court.
+          if (!fitsAny(e.day, f, t, lg.windows)) {
+            add('warning', 'outside-window', `${text} ligger utanför tiderna för mycket stora grupper i ${hall.name}`, { entryId: e.id, teamId: m.id });
+          }
+          if (e.half === 'full' && hall.halves === 2) {
+            add('warning', 'full-court', `${text}: mycket stora grupper får halvplan i ${hall.name}, inte helplan`, { entryId: e.id, teamId: m.id });
+          }
+          continue;
         }
+        const why = lgHall
+          ? `bara lag med fler än ${lg.moreThanPlayers} spelare i truppen får flytta dit`
+          : 'tider där är extratider';
+        add('warning', 'wrong-hall', `${text}: policytiden ska ligga i ${halls.get(g.hall)?.name ?? g.hall}, inte ${hall?.name ?? e.hall} (${why})`, { entryId: e.id, teamId: m.id });
         continue;
       }
 
@@ -286,9 +339,11 @@ export function validate(state, schedule = state.schedule) {
         add('warning', 'outside-window', `${text} ligger utanför tidsfönstren för ${g.name}`, { entryId: e.id, teamId: m.id });
       }
 
+      // Sessions back to back may have any length; together they must be at least a full session.
+      const tr = combined.has(e) ? own.find((x) => x.parts.includes(e)) : null;
       const len = t - f;
       const maxLen = Math.max(g.minutes, g.longSessions?.minutes ?? 0);
-      if (len > maxLen || (len < g.minutes && isPolicy(e))) {
+      if (!tr ? len > maxLen || (len < g.minutes && isPolicy(e)) : tr.t - tr.f < g.minutes && tr.parts[0] === e) {
         add('warning', 'duration', `${text}: passet är ${len} min (${g.name} har ${g.minutes} min${g.longSessions ? ` eller ${g.longSessions.minutes} min` : ''})`, { entryId: e.id, teamId: m.id });
       }
 
@@ -320,7 +375,9 @@ export function validate(state, schedule = state.schedule) {
 
         // middle school etc.: one session per sessionWindow
     if (g.sessionWindows) {
-      const pol = entries.filter((e) => isPolicy(e) && e.hall === g.hall);
+      const pol = own
+        .filter((tr) => tr.hall === g.hall && tr.parts.some(isPolicy))
+        .map((tr) => ({ day: tr.day, from: formatTime(tr.f), to: formatTime(tr.t) }));
       if (!matchesSessionWindows(pol, g.sessionWindows)) {
         add('warning', 'session-windows', `${name}: passen följer inte policyns fördelning för ${g.name}`, { teamId: m.id });
       }
@@ -337,7 +394,7 @@ export function validate(state, schedule = state.schedule) {
     }
 
         // number of policy sessions
-    const policyCount = entries.filter(isPolicy).length;
+    const policyCount = own.filter((tr) => tr.parts.some(isPolicy)).length;
     if (policyCount < m.required) {
       add('warning', 'too-few-sessions', `${name} har ${policyCount} av ${m.required} policypass`, { teamId: m.id });
     }
@@ -360,15 +417,10 @@ export function teamReport(state, schedule = state.schedule) {
       };
     }
     const g = m.group;
-    const policySessions = entries.filter(isPolicy).length;
-    const extraSessions = entries.filter((e) => e.kind === 'extra').length;
-    const longSessions = entries.filter((e) => {
-      try {
-        return minutesOf(e) > g.minutes;
-      } catch {
-        return false;
-      }
-    }).length;
+    const trainings = trainingsOf(entries);
+    const policySessions = trainings.filter((tr) => tr.parts.some(isPolicy)).length;
+    const extraSessions = trainings.length - policySessions;
+    const longSessions = trainings.filter((tr) => tr.t - tr.f > g.minutes).length;
     const fullCourt = entries.some((e) => e.half === 'full' && halls.get(e.hall)?.halves === 2);
     let status = 'ok';
     if (policySessions < m.required) status = 'missing';

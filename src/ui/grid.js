@@ -96,9 +96,13 @@ export function isOccupied(hall, blocks, day, half, minute) {
   );
 }
 
-/** Which time/half a clicked cell corresponds to, for a session being moved there. */
+/**
+ * Which time/half a clicked cell corresponds to, for a session being moved there. A full-court session stays full
+ * court within its hall; from another hall (Sunderbyskolan has no halves) it takes the clicked half.
+ */
 export function targetFor(hall, entry, day, half, minute) {
-  const h = entry.half === 'full' ? 'full' : effectiveHalf(hall, half);
+  const sameHall = !entry.hall || entry.hall === hall.id;
+  const h = entry.half === 'full' && sameHall ? 'full' : effectiveHalf(hall, half);
   return { hall: hall.id, day, from: formatTime(minute), half: hall.halves === 2 ? h : 'full' };
 }
 

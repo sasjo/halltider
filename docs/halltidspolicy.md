@@ -10,7 +10,7 @@
 2. Föreningen ställer upp med **ett lag per åldersklass** (flickor respektive pojkar). Ett sammanslaget lag räknas till sin **äldsta** årskull.
 3. Vid fördelningen tas ingen hänsyn till tränare som har flera lag eller till spelare som utövar andra sporter.
 4. Ett lag tränar högst **en gång per dag**.
-5. Lag med 1–2 träningar per vecka får **inga tider på helger**, eftersom de ofta faller bort på grund av matcher och sammandrag. Helgtider, även söndag kväll, går bara till lag med 3 eller fler träningar. Undantaget är extra tider för mycket stora grupper (avsnitt 3, punkt 6).
+5. Lag med 1–2 träningar per vecka får **inga tider på helger**, eftersom de ofta faller bort på grund av matcher och sammandrag. Helgtider, även söndag kväll, går bara till lag med 3 eller fler träningar.
 6. Tider som inget lag behöver lämnas tomma. Vi fyller inte ut schemat med tider som inte kommer att användas.
 
 ## 2. Tider per åldersgrupp
@@ -55,8 +55,7 @@ Fördelningen görs i den här ordningen:
    
    **Sena tider väljs före tidiga.** Varje lag tar den senaste lediga tiden inom sitt tidsfönster den dag det väljer. Ett lag i åk 4–6 som väljer fredag får alltså 18–19 om den tiden är ledig, annars 17–18 och sist 16–17.
 5. **Öppen verksamhet.** Öppen hall och motionsbasket får tider som blir över efter grundtilldelningen. De behåller sina vanliga tider så länge alla lag ändå får sina policytider, och lagens tider planeras då runt dem. Bara om ett lag annars skulle bli utan en policytid får det lagets tid gå före. Vill man i stället ge öppen verksamhets tider till lagen som extratider beslutar styrelsen det inför säsongen.
-6. **Mycket stora grupper.** Högst 20 spelare per träning. Ett lag i förskoleklass – åk 6 med fler än 20 spelare i truppen erbjuds ett extra pass per träning för varje påbörjat 20-tal över de första 20. Ett lag med 1 träning och 21–40 spelare får alltså ett extra pass, och med 41–60 spelare två. Passen tas av det som blir över i Sundis, de yngsta lagen först, innan extratiderna delas ut. De kan ligga på vardagar före 19 eller på helger före 19, till exempel helgmorgnar. Det är ett undantag från helgregeln i avsnitt 1. Passen är extratider och räknas inte mot lagets policytider.
-7. **Extratider i Sundis.** Det som sedan blir över erbjuds lagen en tid i taget. Ett lag kan tacka nej, och då går tiden vidare till nästa lag i turordningen. Det finns inget tak för hur många extratider ett lag kan få. Turordningen är:
+6. **Extratider i Sundis.** Det som sedan blir över erbjuds lagen en tid i taget. Ett lag kan tacka nej, och då går tiden vidare till nästa lag i turordningen. Det finns inget tak för hur många extratider ett lag kan få. Turordningen är:
    1. Åk 9.
    2. Åk 8.
    3. Gymnasie/seniorlag med 3 träningar.
@@ -70,6 +69,7 @@ Fördelningen görs i den här ordningen:
    1. Två av passen förlängs till 90 min, för åk 9 och äldre (inklusive gymnasie/seniorlag). Alla lag som har rätt till 90 min får sina förlängningar innan något lag får helplan eller ytterligare pass.
    2. Åk 7 får en helplan.
    3. Lagen får ytterligare pass.
+7. **Mycket stora grupper.** Ett lag i förskoleklass – åk 2 som bara tränar i Sunderbyskolan och har fler än 20 spelare i truppen erbjuds att flytta sin träning till en halvplan i Sundis i mån av plats. Flytten görs sist, när alla policytider och extratider har delats ut, och gäller tider på vardagar före 19.
 
 ### Önskemål
 
@@ -89,7 +89,7 @@ Schemat ska också hålla ihop lagen enligt önskemålen nedan, men **policytide
 Två lag kan komma överens om att byta tider med varandra, till exempel så att det ena lagets måndagstid byts mot det andra lagets tisdagstid.
 
 - Byten görs först **efter** att alla rundor, inklusive extratiderna, har delats ut enligt policyn. Ett byte påverkar alltså aldrig fördelningen.
-- Båda lagen ska vara överens, och hallansvarig meddelas så att schemat uppdateras.
+- Båda lagen ska vara överens, och halltidsansvarig meddelas så att schemat uppdateras.
 - Bytet ska inte bryta mot policyns krav, till exempel helgtid för ett lag med 1–2 träningar.
 - Undvik byten som splittrar träningsblock, eftersom blocken finns för att lagen ska kunna samträna.
 
@@ -107,8 +107,10 @@ När lag slås ihop med lag från andra föreningar bestäms fördelningen av tr
 
 ## 5. Process och uppföljning
 
-- **Anmälan senast 15 augusti.** Lagen anmäler till hallansvarig vilka lag som finns, hur många spelare truppen har, om laget vill avstå tider, om laget är sammanslaget med en annan klubb och om träningarna kommer att ske i flera anläggningar. Gymnasie/seniorlag anmäler också ambition och tränare. Styrelsen beslutar därefter om antalet träningar för gymnasie/seniorlag.
-- **Halltidsmöte inför säsongen.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Det preliminära schemat gås igenom och fastställs.
+- **Halltidsansvarig.** Sektionsstyrelsen utser en halltidsansvarig, förslagsvis en styrelseledamot. Halltidsansvarig tar emot lagens anmälningar och byten, håller schemat uppdaterat och bör ha behörighet att boka och avboka tider för Sunderby SK i bokningssystemet RBOK.
+- **Anmälan senast 15 augusti.** Lagen anmäler till halltidsansvarig vilka lag som finns, hur många spelare truppen har, om laget vill avstå tider, om laget är sammanslaget med en annan klubb och om träningarna kommer att ske i flera anläggningar. Gymnasie/seniorlag anmäler också ambition och tränare. Styrelsen beslutar därefter om antalet träningar för gymnasie/seniorlag.
+- **Schemautkast inför halltidsmötet.** Sektionsstyrelsen utser en arbetsgrupp på högst 4 personer, där halltidsansvarig ingår. Gruppen gör ett utkast till schema enligt policyn.
+- **Halltidsmöte inför säsongen.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Arbetsgruppens utkast gås igenom och schemat fastställs.
 - **Hallmöte i december.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Vi går igenom hur tiderna faktiskt används. Lag som upphört eller slagits ihop lämnar tillbaka sina tider, och lag med fler tider än de använder får lämna ifrån sig. Schemat läggs om utifrån detta.
 - Hur tiderna används stäms också av på varje sektionsstyrelsemöte.
 - Tider som ett lag inte använder lämnas tillbaka till sektionen. De får inte ges bort till andra permanent.

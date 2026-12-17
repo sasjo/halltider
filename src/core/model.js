@@ -16,7 +16,7 @@
 // Entry (one session in the schedule):
 // { id, hall, day, from, to, half: 'A'|'B'|'full', teamId: string|null, label?,
 //   kind: 'policy'|'extra'|'open', locked: boolean, manual?: boolean,
-//   extraFullCourt?: boolean, largeGroup?: boolean (extra session for a very large young group) }
+//   extraFullCourt?: boolean }
 //
 // half: 'A' and 'B' are the two half courts in a hall with halves: 2. 'full' is the whole hall.
 // In a hall with halves: 1 all sessions are 'full'.

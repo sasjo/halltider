@@ -57,6 +57,12 @@ describe('grid', () => {
     expect(cellsOf(school).filter((c) => c.day === 'tue' && !c.available)).toHaveLength(2);
   });
 
+  it('targetFor: a session from the one-half hall takes the clicked half in Sundis', () => {
+    const fromSchool = { hall: 'skolan', half: 'full', from: '16:00', to: '17:00' };
+    expect(targetFor(sundis, fromSchool, 'mon', 'B', 18 * 60)).toEqual({ hall: 'sundis', day: 'mon', from: '18:00', half: 'B' });
+    expect(targetFor(sundis, { ...fromSchool, hall: 'sundis' }, 'mon', 'B', 18 * 60).half).toBe('full');
+  });
+
   it('targetFor: cell -> time/half', () => {
     const half = { half: 'A', from: '16:00', to: '17:00' };
     expect(targetFor(sundis, half, 'mon', 'B', 18 * 60)).toEqual({ hall: 'sundis', day: 'mon', from: '18:00', half: 'B' });
