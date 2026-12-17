@@ -139,3 +139,8 @@ test('waiving sessions: the board sets the sessions in Sundis from the team\'s t
 test('registration covers merged teams and several facilities', () => {
   expect(md).toContain('om laget är sammanslaget med en annan klubb och om träningarna kommer att ske i flera anläggningar');
 });
+
+test('two steps: the base schedule is settled before the extra time and is not changed by it', () => {
+  expect(md).toContain('**Grundschemat fastställs först.**');
+  expect(md).toContain('Ingen policytid flyttas för att ge plats för en extratid.');
+});

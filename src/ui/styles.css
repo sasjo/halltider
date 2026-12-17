@@ -147,3 +147,13 @@ table.report tr.status-extra td { background: #e0f2fe; }
 .block.entry .resize-handle { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; background: linear-gradient(transparent, rgba(0,0,0,.25)); opacity: 0; }
 .block.entry:hover .resize-handle, .block.entry.selected .resize-handle { opacity: 1; }
 .selbar button:disabled { opacity: .5; cursor: not-allowed; }
+
+/* Two steps: base schedule, then extra time */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 8px 0; }
+.step { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.step.done { background: #f0fdf4; }
+.step h3 { margin: 0 0 4px; }
+.step p { margin: 0 0 8px; }
+.step .row { margin-bottom: 0; }
+.block.entry.extra { border: 2px dashed currentColor; }
+.extras ul, .changes ul { margin: 4px 0 0; padding-left: 20px; }

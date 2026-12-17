@@ -1,7 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import policy from '../policy/policy.json';
 import { createEmptyState, normalizeState } from '../src/core/model.js';
-import { moveEntry, swapEntries, removeEntry, addEntry, toggleLock, resizeEntry, setEntryHalf } from '../src/core/edit.js';
+import { moveEntry, swapEntries, removeEntry, addEntry, toggleLock, resizeEntry, setEntryHalf, lockBase, unlockBase, clearExtraSuggestions } from '../src/core/edit.js';
 
 function mkState() {
   const s = createEmptyState(policy);
@@ -133,5 +133,56 @@ describe('setEntryHalf', () => {
     s = moveEntry(s, 'e1', { hall: 'sunderbyskolan' });
     expect(find(setEntryHalf(s, 'e1', 'A'), 'e1').half).toBe('full');
     expect(() => setEntryHalf(s, 'e1', 'C')).toThrow();
+  });
+});
+
+describe('the base schedule is locked before extra time is handed out', () => {
+  const now = new Date('2026-12-17T10:00:00Z');
+  const withExtra = () => {
+    const s = mkState();
+    s.schedule.push({ id: 'x1', hall: 'sundis', day: 'mon', from: '20:30', to: '21:00', half: 'A', teamId: 'A', kind: 'extra', locked: false });
+    return s;
+  };
+
+  test('lockBase locks all but the extra sessions and keeps a copy with the time', () => {
+    const s = withExtra();
+    const before = structuredClone(s);
+    const t = lockBase(s, now);
+    expect(t.base.lockedAt).toBe('2026-12-17T10:00:00.000Z');
+    expect(t.base.schedule.map((e) => [e.id, e.locked])).toEqual([['e1', false], ['e2', false]]);
+    expect(t.schedule.map((e) => [e.id, e.locked])).toEqual([['e1', true], ['e2', true], ['x1', false]]);
+    expect(s).toEqual(before);
+  });
+
+  test('an empty schedule cannot be locked', () => {
+    const s = mkState();
+    s.schedule = [];
+    expect(() => lockBase(s, now)).toThrow(/grundschema/i);
+  });
+
+  test('unlockBase unlocks what lockBase locked, but not sessions locked or changed by hand', () => {
+    const s = mkState();
+    s.schedule[0].locked = true;
+    s.schedule.push({ id: 'e3', hall: 'sundis', day: 'mon', from: '17:00', to: '18:00', half: 'A', teamId: 'B', kind: 'policy', locked: false });
+    const t = unlockBase(moveEntry(lockBase(s, now), 'e3', { from: '18:00' }));
+    expect(t.base).toBeNull();
+    expect(t.schedule.map((e) => [e.id, e.locked])).toEqual([['e1', true], ['e2', false], ['e3', true]]);
+  });
+
+  test('clearExtraSuggestions removes unlocked extra sessions only', () => {
+    const s = withExtra();
+    s.schedule.push({ ...s.schedule[2], id: 'x2', day: 'tue', locked: true });
+    expect(clearExtraSuggestions(s).schedule.map((e) => e.id)).toEqual(['e1', 'e2', 'x2']);
+  });
+
+  test('a session added by hand says so', () => {
+    const t = addEntry(mkState(), { hall: 'sundis', day: 'mon', from: '16:00', teamId: 'A', half: 'A' });
+    expect(t.schedule.at(-1).source).toBe('manual');
+  });
+
+  test('the base is saved with the state', () => {
+    const t = lockBase(mkState(), now);
+    expect(normalizeState(JSON.parse(JSON.stringify(t))).base).toEqual(t.base);
+    expect(normalizeState({ ...t, base: 'x' }).base).toBeNull();
   });
 });

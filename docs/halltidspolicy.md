@@ -55,7 +55,7 @@ Fördelningen görs i den här ordningen:
    
    **Sena tider väljs före tidiga.** Varje lag tar den senaste lediga tiden inom sitt tidsfönster den dag det väljer. Ett lag i åk 4–6 som väljer fredag får alltså 18–19 om den tiden är ledig, annars 17–18 och sist 16–17.
 5. **Öppen verksamhet.** Öppen hall och motionsbasket får tider som blir över efter grundtilldelningen. De behåller sina vanliga tider så länge alla lag ändå får sina policytider, och lagens tider planeras då runt dem. Bara om ett lag annars skulle bli utan en policytid får det lagets tid gå före. Vill man i stället ge öppen verksamhets tider till lagen som extratider beslutar styrelsen det inför säsongen.
-6. **Extratider i Sundis.** Det som sedan blir över erbjuds lagen en tid i taget. Ett lag kan tacka nej, och då går tiden vidare till nästa lag i turordningen. Det finns inget tak för hur många extratider ett lag kan få. Turordningen är:
+6. **Extratider i Sundis.** **Grundschemat fastställs först.** Det består av policytiderna och den öppna verksamheten. Ingen policytid flyttas för att ge plats för en extratid. Det som sedan blir över erbjuds lagen en tid i taget. Ett lag kan tacka nej, och då går tiden vidare till nästa lag i turordningen. Det finns inget tak för hur många extratider ett lag kan få. Turordningen är:
    1. Åk 9.
    2. Åk 8.
    3. Gymnasie/seniorlag med 3 träningar.
@@ -109,7 +109,7 @@ När lag slås ihop med lag från andra föreningar bestäms fördelningen av tr
 
 - **Halltidsansvarig.** Sektionsstyrelsen utser en halltidsansvarig, förslagsvis en styrelseledamot. Halltidsansvarig tar emot lagens anmälningar och byten, håller schemat uppdaterat och bör ha behörighet att boka och avboka tider för Sunderby SK i bokningssystemet RBOK.
 - **Anmälan senast 15 augusti.** Lagen anmäler till halltidsansvarig vilka lag som finns, hur många spelare truppen har, om laget vill avstå tider, om laget är sammanslaget med en annan klubb och om träningarna kommer att ske i flera anläggningar. Gymnasie/seniorlag anmäler också ambition och tränare. Styrelsen beslutar därefter om antalet träningar för gymnasie/seniorlag.
-- **Schemautkast inför halltidsmötet.** Sektionsstyrelsen utser en arbetsgrupp på högst 4 personer, där halltidsansvarig ingår. Gruppen gör ett utkast till schema enligt policyn.
+- **Schemautkast inför halltidsmötet.** Sektionsstyrelsen utser en arbetsgrupp på högst 4 personer, där halltidsansvarig ingår. Gruppen gör ett utkast till schema enligt policyn i två steg: först ett grundschema med bara policytider och öppen verksamhet, sedan förslag på extratider. I schemat ska det framgå vilka tider som är extratider.
 - **Halltidsmöte inför säsongen.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Arbetsgruppens utkast gås igenom och schemat fastställs.
 - **Hallmöte i december.** Styrelsen kallar till mötet, och alla lag måste vara representerade. Vi går igenom hur tiderna faktiskt används. Lag som upphört eller slagits ihop lämnar tillbaka sina tider, och lag med fler tider än de använder får lämna ifrån sig. Schemat läggs om utifrån detta.
 - Hur tiderna används stäms också av på varje sektionsstyrelsemöte.

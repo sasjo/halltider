@@ -120,6 +120,7 @@ export function addEntry(state, entry) {
     locked: true,
     ...structuredClone(entry),
     manual: true,
+    source: 'manual',
   };
   if (!e.id || s.schedule.some((x) => x.id === e.id)) {
     e.id = nextId(s.schedule.map((x) => x.id), 'm');
@@ -134,5 +135,37 @@ export function toggleLock(state, entryId) {
   const s = copy(state);
   const e = findEntry(s, entryId);
   e.locked = !e.locked;
+  return s;
+}
+
+/**
+ * Settles the base schedule before extra time is handed out: every session except extra time is locked, and a copy is
+ * kept in state.base so that later changes can be followed.
+ */
+export function lockBase(state, now = new Date()) {
+  const s = copy(state);
+  const base = s.schedule.filter((e) => e.kind !== 'extra');
+  if (!base.length) throw new Error('Det finns inget grundschema att låsa. Generera och välj ett först.');
+  s.base = { lockedAt: now.toISOString(), schedule: structuredClone(base) };
+  for (const e of base) e.locked = true;
+  return s;
+}
+
+/** Opens the base schedule again. Sessions that were locked before, or changed by hand since, stay locked. */
+export function unlockBase(state) {
+  const s = copy(state);
+  const before = new Map((s.base?.schedule ?? []).map((e) => [e.id, e]));
+  for (const e of s.schedule) {
+    const b = before.get(e.id);
+    if (b && !b.locked && !e.manual) e.locked = false;
+  }
+  s.base = null;
+  return s;
+}
+
+/** Removes suggested extra sessions that are not locked. */
+export function clearExtraSuggestions(state) {
+  const s = copy(state);
+  s.schedule = s.schedule.filter((e) => e.kind !== 'extra' || e.locked);
   return s;
 }

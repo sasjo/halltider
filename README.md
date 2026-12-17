@@ -29,14 +29,15 @@ Tänk på att:
 ## Arbetsflöde
 
 1. **Lag** och **Hallar & tider**: lägg in säsongens lag (födelseår, truppstorlek, styrelsebeslut), hallarnas tillgängliga tider, matchtider och öppen verksamhet.
-2. **Schema → Generera**: appen tar fram varianter enligt policyn. Välj den bästa.
-3. **Byten**: klicka på ett pass och sedan på en tom ruta (flytta) eller ett annat pass (byta). Ändrade pass låses och ligger kvar när man genererar om.
+2. **Schema → 1. Grundschema**: appen tar fram varianter med bara policytider och öppen verksamhet. Välj den bästa, justera vid behov och klicka på **Lås grundschemat**.
+3. **Schema → 2. Extratider**: låt appen föreslå extratider enligt turordningen, eller klicka på en tom ruta och lägg till för hand. Grundschemat flyttas inte. Under schemat syns i vilken ordning extratiderna delades ut och vad som ändrats sedan låsningen.
+4. **Byten**: klicka på ett pass och sedan på en tom ruta (flytta) eller ett annat pass (byta). Ändrade pass låses och ligger kvar när man genererar om.
    - **Lägg till pass**: klicka på en tom ruta när inget pass är markerat och fyll i lag, längd, plan och typ.
    - **Flytta**: dra ett pass till en ledig plats. Släpps det på ett annat pass startar bytet.
    - **Ändra längd**: dra i ett passs nederkant, eller använd "−30 min" / "+30 min" i fältet för markerat pass.
    - **Halvplan eller helplan**: markera ett pass i en hall med två planhalvor och välj "Gör till helplan", "Halva A" eller "Halva B".
-4. **Exportera JSON** för att spara arbetet, t.ex. till nästa säsong. **Importera JSON** för att fortsätta. Appen sparar även automatiskt i webbläsaren.
-5. **Ladda ned schema (PDF)** och **Policy → Ladda ned policy (PDF)** eller **Skriv ut**.
+5. **Exportera JSON** för att spara arbetet, t.ex. till nästa säsong. **Importera JSON** för att fortsätta. Appen sparar även automatiskt i webbläsaren.
+6. **Ladda ned schema (PDF)** och **Policy → Ladda ned policy (PDF)** eller **Skriv ut**.
 
 ## Struktur
 

@@ -87,14 +87,14 @@ export function makeScorer(state) {
 
   function dayValue(hallId, list) {
     const hall = halls.get(hallId);
-    let mainDay = 0;
+    const offMainDay = new Set(); // per team: an extension is part of the same training
     let value = 0;
     const items = [];
     for (const e of list) {
       const m = e.teamId && meta.get(e.teamId);
       if (!m) continue;
       const g = m.team.gender;
-      if (isMainDayViolation(info, g, e.day)) mainDay++;
+      if (isMainDayViolation(info, g, e.day)) offMainDay.add(m.id);
       items.push({ e, m, g });
     }
         // girls and boys on the same day
@@ -137,7 +137,7 @@ export function makeScorer(state) {
         }
       }
     }
-    return { mainDay, value };
+    return { mainDay: offMainDay.size, value };
   }
 
   function teamValue(m, list) {
@@ -148,7 +148,7 @@ export function makeScorer(state) {
       if (isPolicyKind(e.kind) && g.fallbackWindows && e.hall === g.hall && !fitsAny(e.day, e.f, e.t, primaryWindows(g))) {
         v -= SW.fallback * m.weight;
       }
-      if (e.kind === 'extra' || e.extraFullCourt) v += SW.extra;
+      if (e.kind === 'extra') v += e.t - e.f < g.minutes ? SW.extend : SW.extra;
       if (e.t - e.f > g.minutes) v += SW.extend;
     }
     const days = new Set(list.map((e) => e.day));
@@ -235,8 +235,12 @@ export function blockReport(state, schedule = state.schedule) {
   };
 
   const violations = [];
+  const counted = new Set(); // an extension is part of the same training
   for (const x of items) {
     if (!isMainDayViolation(info, x.gender, x.day)) continue;
+    const k = `${x.m.id}|${x.hall}|${x.day}`;
+    if (counted.has(k)) continue;
+    counted.add(k);
     violations.push({ entryId: x.e.id, teamId: x.m.id, groupId: x.m.group?.id ?? null, day: x.day, hall: x.hall, kind: x.e.kind });
     slot(x.hall, x.day).mainDayViolations++;
   }
@@ -329,19 +333,9 @@ export function improveSchedule({ state, entries, rng, iterations }) {
   }
 
     /** Window tier for session e at a slot (lower = better, Infinity = not allowed). */
-  function classOf(e, m, day, f, t, half) {
-    const g = m.group;
-    const len = t - f;
-    if (len > g.minutes) {
-      const allowed = [...primaryWindows(g), ...(g.fallbackWindows ?? [])];
-      if (half === 'full' && g.fullCourtWindows) allowed.push(...g.fullCourtWindows);
-      if (!fitsAny(day, f, t, allowed)) return Infinity;
-    }
-    const cores = len > g.minutes ? [[f, f + g.minutes], [t - g.minutes, t]] : [[f, t]];
-    for (let i = 0; i < e.tiers.length; i++) {
-      for (const [a, b] of cores) if (fitsAny(day, a, b, e.tiers[i])) return i;
-    }
-    return Infinity;
+  function classOf(e, day, f, t) {
+    const i = e.tiers.findIndex((ws) => fitsAny(day, f, t, ws));
+    return i < 0 ? Infinity : i;
   }
 
   const overOf = (m) => Math.max(0, longestRun(new Set((byTeam.get(m.id) ?? []).map((x) => x.day))) - maxDaysInRow(policy, m.required));
@@ -367,7 +361,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
     if (!m?.group) continue;
     const hall = halls.get(e.hall);
     if (!hall) continue;
-    e.cls = classOf(e, m, e.day, e.f, e.t, e.half);
+    e.cls = classOf(e, e.day, e.f, e.t);
     if (e.cls === Infinity) continue;
     const len = e.t - e.f;
     const step = startStep(hall);
@@ -380,7 +374,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
       const hi = parseTime(av.to);
       for (let s = Math.ceil(lo / step) * step; s + len <= hi; s += step) {
         if (breaksWeekendRule(policy, m.required, av.day, s)) continue;
-        const c = classOf(e, m, av.day, s, s + len, modes[0]);
+        const c = classOf(e, av.day, s, s + len);
         if (c > e.cls) continue;
         for (const half of modes) positions.push({ day: av.day, f: s, t: s + len, half, cls: c });
       }
@@ -474,7 +468,7 @@ export function improveSchedule({ state, entries, rng, iterations }) {
    */
   function attempt(moves) {
     for (const [e, p] of moves) {
-      if (p.cls === undefined) p.cls = classOf(e, rec.get(e).m, p.day, p.f, p.t, p.half);
+      if (p.cls === undefined) p.cls = classOf(e, p.day, p.f, p.t);
       if (p.cls > e.cls) return false; // never a worse time window than now
     }
     const dayKeys = new Set();

@@ -115,3 +115,12 @@ test('footnote asterisks are kept and bold is parsed', () => {
 test('schedule PDF with logo does not throw', () => {
   expect(() => buildSchedulePdf(fixture(), { report, logoDataUrl })).not.toThrow();
 });
+
+test('the schedule PDF marks extra time with + and lists it, so it is not mistaken for policy time', () => {
+  const s = fixture();
+  s.schedule.push({ id: 'x1', hall: 'sundis', day: 'mon', from: '20:30', to: '21:00', half: 'A', teamId: 'P14', kind: 'extra', source: 'extra', turn: 1, locked: false });
+  const raw = buildSchedulePdf(normalizeState(s), { report }).output();
+  expect(raw).toContain('(+ Pojkar Tva)');
+  expect(raw).toContain('(Extratider)');
+  expect(raw).toMatch(/Nr 1\. Pojkar Tva/);
+});

@@ -16,7 +16,9 @@
 // Entry (one session in the schedule):
 // { id, hall, day, from, to, half: 'A'|'B'|'full', teamId: string|null, label?,
 //   kind: 'policy'|'extra'|'open', locked: boolean, manual?: boolean,
-//   extraFullCourt?: boolean }
+//   source?: 'base'|'extra'|'manual' (when it was handed out: base draw, extra time or added by hand),
+//   turn?: number (extra time: its place in the order it was handed out) }
+// state.base: { lockedAt, schedule } | null: copy of the base schedule when it was locked, before extra time
 //
 // half: 'A' and 'B' are the two half courts in a hall with halves: 2. 'full' is the whole hall.
 // In a hall with halves: 1 all sessions are 'full'.
@@ -89,6 +91,7 @@ export function createEmptyState(policy = defaultPolicy) {
     openActivities: [],
     teams: [],
     schedule: [],
+    base: null,
     swaps: [],
     meta: {},
   };
@@ -106,6 +109,7 @@ export function normalizeState(raw) {
   for (const key of ['halls', 'lockedBookings', 'openActivities', 'teams', 'schedule', 'swaps']) {
     if (!Array.isArray(s[key])) s[key] = [];
   }
+  if (!Array.isArray(s.base?.schedule)) s.base = null;
   if (!s.meta || typeof s.meta !== 'object') s.meta = {};
 
   assertUniqueIds(s.teams, 'lag');

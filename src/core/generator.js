@@ -1,18 +1,24 @@
 // Schedule generator following the hall-time policy (section 3 in docs/halltidspolicy.md).
 //
-// Order:
+// Two steps, so that it is always clear what is policy time and what is extra time:
+//
+// A. generate: the base schedule, with policy sessions and open activities only.
 //  1. Locked bookings and locked sessions are kept untouched.
 //  2. Sunderbyskolan: preschool class to grade 2 get their sessions.
 //  3. Full court in Sundis for teams entitled to it, oldest first, 21–22 before 20–21.
 //  4. Base allocation in rounds, oldest first within each round. Afterwards the youngest
 //     teams are moved to a fallback window first ("preferably after 18").
 //  5. Open activities at their given time if it is free.
-//  (2b) Extra time in Sunderbyskolan for teams that confirmed (oldest first, as in Sundis).
-//  6. Extra time in Sundis according to policy.extraOrder, one slot at a time, round by round:
-//     first all 90-minute extensions, then extra full court and further sessions.
-//  7. Local search (src/core/blocks.js): unlocked sessions are moved and swapped between teams to keep
+//  6. Local search (src/core/blocks.js): unlocked sessions are moved and swapped between teams to keep
 //     teams together by gender (main day) and age (training blocks), without affecting any hard rule,
 //     any time window or the number of sessions.
+//
+// B. suggestExtras: extra time on top of state.schedule. No existing session is moved or changed, so an extension to
+//    90 minutes and an extra full court are sessions of their own next to the policy session.
+//  1. Extra time in Sunderbyskolan for teams that confirmed (oldest first, as in Sundis).
+//  2. Extra time in Sundis according to policy.extraOrder, one slot at a time, round by round:
+//     first all 90-minute extensions, then extra full court and further sessions.
+//
 // Very large young groups (policy.largeGroups) are moved to Sundis by hand afterwards, not by the generator.
 //
 // Where several slots are valid, one is picked with seeded randomness, weighted towards slots that give a better
@@ -32,6 +38,7 @@ import {
   breaksWeekendRule,
   earlyCount,
   trainingsOf,
+  usesFullCourt,
   longestRun,
   maxDaysInRow,
   teamReport,
@@ -94,7 +101,17 @@ function mainHallId(policy) {
 
 // ---------------------------------------------------------------------------
 
+/** Step A: the base schedule. Unlocked sessions in state.schedule are replaced. */
 export function generate(state, { seed = 1, reserveOpenActivities = true, improve = true, iterations } = {}) {
+  return run(state, { seed, reserveOpenActivities, improve, iterations, keep: (e) => e.locked });
+}
+
+/** Step B: suggests extra time on top of state.schedule. Only earlier, unlocked extra sessions are replaced. */
+export function suggestExtras(state, { seed = 1 } = {}) {
+  return run(state, { seed, extras: true, keep: (e) => e.locked || e.kind !== 'extra' });
+}
+
+function run(state, { seed, reserveOpenActivities = false, improve = false, iterations, extras = false, keep }) {
   const rng = mulberry32(seed);
   const policy = state.policy;
   const halls = new Map(state.halls.map((h) => [h.id, h]));
@@ -107,9 +124,9 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   const occ = new Map(); // hall|day -> [{ f, t, halves, ref, movable }]
   const teamDays = new Map(); // teamId -> Map(day -> count)
   const unplaced = [];
-  const usedIds = new Set(state.schedule.filter((e) => e.locked).map((e) => e.id));
+  const usedIds = new Set(state.schedule.filter(keep).map((e) => e.id));
   let idCounter = 0;
-  const newId = (prefix = `g${seed}-`) => {
+  const newId = (prefix = `${extras ? 'x' : 'g'}${seed}-`) => {
     let id;
     do id = `${prefix}${++idCounter}`;
     while (usedIds.has(id));
@@ -165,16 +182,6 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     unoccupy(e);
     bumpDay(e.teamId, e.day, -1);
   }
-    /** Moves/changes an existing session (new fields in `patch`). */
-  function updateEntry(e, patch) {
-    unoccupy(e);
-    bumpDay(e.teamId, e.day, -1);
-    Object.assign(e, patch);
-    const hall = halls.get(e.hall);
-    occupy({ hall: e.hall, day: e.day, f: e.f, t: e.t, halves: halvesOf(hall, e.half), ref: e, movable: !e.locked });
-    bumpDay(e.teamId, e.day, 1);
-  }
-
     // Open activities not yet placed: teams avoid these times if they can.
   let reserved = [];
   const isReserved = (c) => {
@@ -239,10 +246,9 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
   }
 
     /**
-     * Local score for putting the team in slot c (higher = better). With `pack: false` only the preferences
-     * count (main day, blocks, consecutive days, Sunday), not how well the slot fills the hall.
+     * Local score for putting the team in slot c (higher = better).
      */
-  function localScore(tm, c, { pack = true } = {}) {
+  function localScore(tm, c) {
     const hall = halls.get(c.hall);
     const hv = halvesOf(hall, c.half);
     let startTouch = (hall.availability ?? []).some((a) => a.day === c.day && parseTime(a.from) === c.f);
@@ -273,7 +279,7 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
       }
     }
     if (isMainDayViolation(mdInfo, tm.team.gender, c.day)) s -= W.mainDay;
-    if (pack) s += W.pack * ((startTouch ? 1 : 0) + (endTouch ? 1 : 0));
+    s += W.pack * ((startTouch ? 1 : 0) + (endTouch ? 1 : 0));
     if (breaksConsecutive(tm, c.day)) s -= W.consecutive * tm.weight;
     if (c.day === 'sun') {
       const weekdays = [...teamDaySet(tm.id)].filter((d) => WEEKDAYS.has(d)).length;
@@ -462,14 +468,14 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
 
   const lockedOpen = new Set();
   for (const e of state.schedule ?? []) {
-    if (!e.locked) continue;
+    if (!keep(e)) continue;
     const hall = halls.get(e.hall);
     if (!hall) continue;
     addEntry({ id: e.id, hall: e.hall, day: e.day, f: parseTime(e.from), t: parseTime(e.to), half: e.half, teamId: e.teamId ?? null, kind: e.kind, locked: true, orig: e });
     if (e.activityId) lockedOpen.add(e.activityId);
   }
   // Locked sessions back to back are one training and count as one policy session.
-  for (const tr of trainingsOf((state.schedule ?? []).filter((e) => e.locked && halls.has(e.hall)))) {
+  for (const tr of trainingsOf((state.schedule ?? []).filter((e) => keep(e) && halls.has(e.hall)))) {
     const m = meta.get(tr.teamId);
     if (!m || !m.group || !tr.parts.some(isPolicy)) continue;
     const p = progress.get(m.id);
@@ -544,356 +550,269 @@ export function generate(state, { seed = 1, reserveOpenActivities = true, improv
     }
   }
 
-    // ---------- step 2: Sunderbyskolan (groups in halls other than the main hall) ----------
-
   const secondary = active.filter((m) => m.group.hall !== mainHall);
-  rounds(secondary);
-  for (const hallId of new Set(secondary.map((m) => m.group.hall))) youngestEarliest(hallId);
-
-  /**
-   * The draw outside the main hall: the earliest times were filled first (oldest team first if they do not
-   * suffice); now the youngest teams get the earliest of those times. Teams with one session there take part.
-   * The result is kept out of the local search (fixedByDraw); the times can be swapped manually afterwards.
-   */
-  function youngestEarliest(hallId) {
-    const es = entries.filter((e) => e.hall === hallId && e.kind === 'policy' && !e.locked && e.teamId && e.tiers);
-    const count = new Map();
-    for (const e of es) count.set(e.teamId, (count.get(e.teamId) ?? 0) + 1);
-    const list = es.filter((e) => count.get(e.teamId) === 1);
-    const slots = list.map((e) => ({ day: e.day, f: e.f, t: e.t, half: e.half, v: rng() }));
-    const order = list.map((e) => ({ e, m: meta.get(e.teamId) })).sort((a, b) => youngestFirst(a.m, b.m));
-    for (const e of list) removeEntry(e);
-    const free = [...slots];
-    const plan = [];
-    for (const { e, m } of order) {
-      const fits = free.filter((s) => s.t - s.f === e.t - e.f && fitsAny(s.day, s.f, s.t, e.tiers.flat())
-        && dayCount(m.id, s.day) < maxPerDay && !breaksWeekendRule(policy, m.required, s.day, s.f));
-      if (!fits.length) break;
-      const first = Math.min(...fits.map((s) => s.f));
-      const pick = fits
-        .filter((s) => s.f === first)
-        .sort((a, b) => Number(isMainDayViolation(mdInfo, m.team.gender, a.day)) - Number(isMainDayViolation(mdInfo, m.team.gender, b.day)) || a.v - b.v)[0];
-      free.splice(free.indexOf(pick), 1);
-      plan.push([e, pick]);
-    }
-    if (plan.length === list.length) {
-      for (const [e, s] of plan) Object.assign(e, { day: s.day, f: s.f, t: s.t, half: s.half, fixedByDraw: true });
-    }
-    for (const e of list) addEntry(e);
-  }
-
-    // ---------- step 3: full court ----------
-
   const main = active.filter((m) => m.group.hall === mainHall);
-  for (const m of main.filter((x) => x.fullCourt && x.group.fullCourtWindows?.length).sort(oldestFirst)) {
-    const p = progress.get(m.id);
-    if (p.full >= (m.group.fullCourtSessions ?? 1) || p.count >= m.required) continue;
-    const tiers = m.group.fullCourtWindows.map((w) => [w]);
-    const e = placePolicy(m, tiers, 'full', { fullCourt: true }, { eject: false });
-    if (e) {
-      p.count++;
-      p.full++;
+  if (extras) addExtraTime();
+  else buildBase();
+
+  function buildBase() {
+      // ---------- step 2: Sunderbyskolan (groups in halls other than the main hall) ----------
+
+    rounds(secondary);
+    for (const hallId of new Set(secondary.map((m) => m.group.hall))) youngestEarliest(hallId);
+
+    /**
+     * The draw outside the main hall: the earliest times were filled first (oldest team first if they do not
+     * suffice); now the youngest teams get the earliest of those times. Teams with one session there take part.
+     * The result is kept out of the local search (fixedByDraw); the times can be swapped manually afterwards.
+     */
+    function youngestEarliest(hallId) {
+      const es = entries.filter((e) => e.hall === hallId && e.kind === 'policy' && !e.locked && e.teamId && e.tiers);
+      const count = new Map();
+      for (const e of es) count.set(e.teamId, (count.get(e.teamId) ?? 0) + 1);
+      const list = es.filter((e) => count.get(e.teamId) === 1);
+      const slots = list.map((e) => ({ day: e.day, f: e.f, t: e.t, half: e.half, v: rng() }));
+      const order = list.map((e) => ({ e, m: meta.get(e.teamId) })).sort((a, b) => youngestFirst(a.m, b.m));
+      for (const e of list) removeEntry(e);
+      const free = [...slots];
+      const plan = [];
+      for (const { e, m } of order) {
+        const fits = free.filter((s) => s.t - s.f === e.t - e.f && fitsAny(s.day, s.f, s.t, e.tiers.flat())
+          && dayCount(m.id, s.day) < maxPerDay && !breaksWeekendRule(policy, m.required, s.day, s.f));
+        if (!fits.length) break;
+        const first = Math.min(...fits.map((s) => s.f));
+        const pick = fits
+          .filter((s) => s.f === first)
+          .sort((a, b) => Number(isMainDayViolation(mdInfo, m.team.gender, a.day)) - Number(isMainDayViolation(mdInfo, m.team.gender, b.day)) || a.v - b.v)[0];
+        free.splice(free.indexOf(pick), 1);
+        plan.push([e, pick]);
+      }
+      if (plan.length === list.length) {
+        for (const [e, s] of plan) Object.assign(e, { day: s.day, f: s.f, t: s.t, half: s.half, fixedByDraw: true });
+      }
+      for (const e of list) addEntry(e);
     }
-  }
 
-    // ---------- step 4: base allocation in rounds ----------
+      // ---------- step 3: full court ----------
 
-  rounds(main);
-  freeReservedSlots();
+    for (const m of main.filter((x) => x.fullCourt && x.group.fullCourtWindows?.length).sort(oldestFirst)) {
+      const p = progress.get(m.id);
+      if (p.full >= (m.group.fullCourtSessions ?? 1) || p.count >= m.required) continue;
+      const tiers = m.group.fullCourtWindows.map((w) => [w]);
+      const e = placePolicy(m, tiers, 'full', { fullCourt: true }, { eject: false });
+      if (e) {
+        p.count++;
+        p.full++;
+      }
+    }
 
-    // The youngest teams are moved first: swap an older team's fallback time for a younger team's regular time, if the
-    // younger team may train then (in its own windows or its fallback windows).
-  youngestMovedFirst();
+      // ---------- step 4: base allocation in rounds ----------
 
-  function youngestMovedFirst() {
-    for (let guard = 0; guard < 200; guard++) {
-      const fb = entries
-        .filter((e) => {
-          if (e.locked || e.kind !== 'policy' || !e.teamId || e.half === 'full') return false;
-          const g = meta.get(e.teamId).group;
-          return g.fallbackWindows && e.hall === g.hall && !fitsAny(e.day, e.f, e.t, primaryWindows(g));
-        })
-        .sort((a, b) => oldestFirst(meta.get(a.teamId), meta.get(b.teamId)));
-      let swapped = false;
-      for (const f of fb) {
-        const O = meta.get(f.teamId);
-        const options = entries.filter((p) => {
-          if (p.locked || p.kind !== 'policy' || !p.teamId || p.teamId === O.id || p.half === 'full') return false;
-          if (p.hall !== f.hall || p.t - p.f !== f.t - f.f) return false;
+    rounds(main);
+    freeReservedSlots();
+
+      // The youngest teams are moved first: swap an older team's fallback time for a younger team's regular time, if the
+      // younger team may train then (in its own windows or its fallback windows).
+    youngestMovedFirst();
+
+    function youngestMovedFirst() {
+      for (let guard = 0; guard < 200; guard++) {
+        const fb = entries
+          .filter((e) => {
+            if (e.locked || e.kind !== 'policy' || !e.teamId || e.half === 'full') return false;
+            const g = meta.get(e.teamId).group;
+            return g.fallbackWindows && e.hall === g.hall && !fitsAny(e.day, e.f, e.t, primaryWindows(g));
+          })
+          .sort((a, b) => oldestFirst(meta.get(a.teamId), meta.get(b.teamId)));
+        let swapped = false;
+        for (const f of fb) {
+          const O = meta.get(f.teamId);
+          const options = entries.filter((p) => {
+            if (p.locked || p.kind !== 'policy' || !p.teamId || p.teamId === O.id || p.half === 'full') return false;
+            if (p.hall !== f.hall || p.t - p.f !== f.t - f.f) return false;
+            const Y = meta.get(p.teamId);
+            const gy = Y.group;
+            if (Y.ageRank >= O.ageRank || gy.hall !== O.group.hall) return false;
+            if (!fitsAny(p.day, p.f, p.t, primaryWindows(gy)) || !fitsAny(p.day, p.f, p.t, primaryWindows(O.group))) return false;
+            // The younger team's session must still be within that session's own windows (e.g. Friday for grades 4–6).
+            if (!fitsAny(f.day, f.f, f.t, p.tiers?.flat() ?? [...primaryWindows(gy), ...(gy.fallbackWindows ?? [])])) return false;
+            if (p.day !== f.day) {
+              if (dayCount(O.id, p.day) >= maxPerDay || dayCount(Y.id, f.day) >= maxPerDay) return false;
+            }
+            if (breaksWeekendRule(policy, O.required, p.day, p.f) || breaksWeekendRule(policy, Y.required, f.day, f.f)) return false;
+            if (gy.earlyLimit) {
+              const after = [...entries.filter((x) => x.teamId === Y.id && x !== p), f];
+              if (earlyCount(gy, after) > gy.earlyLimit.maxSessions) return false;
+            }
+            return true;
+          });
+          if (!options.length) continue;
+          options.sort((a, b) => youngestMovesFirst(meta.get(a.teamId), meta.get(b.teamId)));
+          const p = options[0];
           const Y = meta.get(p.teamId);
-          const gy = Y.group;
-          if (Y.ageRank >= O.ageRank || gy.hall !== O.group.hall) return false;
-          if (!fitsAny(p.day, p.f, p.t, primaryWindows(gy)) || !fitsAny(p.day, p.f, p.t, primaryWindows(O.group))) return false;
-          // The younger team's session must still be within that session's own windows (e.g. Friday for grades 4–6).
-          if (!fitsAny(f.day, f.f, f.t, p.tiers?.flat() ?? [...primaryWindows(gy), ...(gy.fallbackWindows ?? [])])) return false;
-          if (p.day !== f.day) {
-            if (dayCount(O.id, p.day) >= maxPerDay || dayCount(Y.id, f.day) >= maxPerDay) return false;
-          }
-          if (breaksWeekendRule(policy, O.required, p.day, p.f) || breaksWeekendRule(policy, Y.required, f.day, f.f)) return false;
-          if (gy.earlyLimit) {
-            const after = [...entries.filter((x) => x.teamId === Y.id && x !== p), f];
-            if (earlyCount(gy, after) > gy.earlyLimit.maxSessions) return false;
-          }
-          return true;
-        });
-        if (!options.length) continue;
-        options.sort((a, b) => youngestMovesFirst(meta.get(a.teamId), meta.get(b.teamId)));
-        const p = options[0];
-        const Y = meta.get(p.teamId);
-        bumpDay(O.id, f.day, -1);
-        bumpDay(Y.id, p.day, -1);
-        [f.teamId, p.teamId] = [Y.id, O.id];
-        [f.tiers, p.tiers] = [p.tiers, f.tiers];
-        bumpDay(Y.id, f.day, 1);
-        bumpDay(O.id, p.day, 1);
-        swapped = true;
-        break;
-      }
-      if (!swapped) break;
-    }
-  }
-
-  for (const m of active) {
-    const p = progress.get(m.id);
-    if (p.count < m.required) {
-      const g = m.group;
-      const where = describeWindows(g.sessionWindows ? g.sessionWindows.filter((_, i) => !p.filled.has(i)).flat() : [...(g.windows ?? []), ...(g.fallbackWindows ?? [])]);
-      unplaced.push({
-        teamId: m.id,
-        reason: `${m.team.name} saknar ${m.required - p.count} av ${m.required} policypass: ingen ledig tid i ${halls.get(g.hall).name} (${where})`,
-      });
-    }
-  }
-
-    // ---------- step 5: open activities ----------
-
-  reserved = [];
-  for (const a of state.openActivities ?? []) {
-    if (lockedOpen.has(a.id)) continue;
-    const hall = halls.get(a.hall);
-    const f = parseTime(a.from);
-    const t = parseTime(a.to);
-    const half = hall && hall.halves === 2 ? a.half ?? 'full' : 'full';
-    let why = null;
-    if (!hall) why = `hallen "${a.hall}" finns inte`;
-    else if (!withinAvailability(hall, a.day, f, t)) why = 'tiden ligger utanför hallens tider';
-    else if (blockers(a.hall, a.day, halvesOf(hall, half), f, t).length) why = 'tiden är upptagen';
-    if (why) {
-      unplaced.push({ teamId: null, activityId: a.id, reason: `${a.label} ${DAY_NAMES[a.day]} ${a.from}–${a.to}: ${why}` });
-      continue;
-    }
-    addEntry({ id: newId(`open-${seed}-`), hall: a.hall, day: a.day, f, t, half, teamId: null, kind: 'open', locked: false, label: a.label, activityId: a.id });
-  }
-
-    // ---------- step 2b: extra time in Sunderbyskolan ----------
-
-  const noExtras = (m) => m.team.declinesExtras === true || (m.team.declinedSessions ?? 0) > 0 || m.required === 0;
-  const sbHall = secondary[0]?.group.hall ?? policy.groups.find((g) => g.hall !== mainHall)?.hall;
-  if (sbHall && halls.has(sbHall)) {
-    const sbWindows = policy.groups.filter((g) => g.hall === sbHall).flatMap((g) => g.windows ?? []);
-    // The groups that may get extra time there; oldest team first, as in Sundis.
-    const sbGroups = policy.sunderbyskolanExtraOrder ?? [];
-    const list = main
-      .filter((m) => sbGroups.includes(m.group.id) && m.team.wantsSunderbyskolanExtra === true && !noExtras(m))
-      .sort(oldestFirst);
-    for (const m of list) {
-      const c = findSlot(m, [sbWindows], 'full', m.group.minutes, { hallId: sbHall });
-      if (c) commit(m, c, 'extra', { tiers: [sbWindows] });
-    }
-  }
-
-    // ---------- step 6: extra time in Sundis ----------
-
-  const extraTeams = main.filter((m) => !noExtras(m));
-  const order = [];
-  const used = new Set();
-  for (const item of policy.extraOrder ?? []) {
-    let list;
-    if (item.rest) list = extraTeams.filter((m) => !used.has(m.id));
-    else list = extraTeams.filter((m) => !used.has(m.id) && m.group.id === item.group && (item.sessions == null || m.baseSessions === item.sessions));
-    for (const m of list.sort(oldestFirst)) {
-      used.add(m.id);
-      order.push(m);
-    }
-  }
-
-  function tryExtend(m) {
-    const g = m.group;
-    const ls = g.longSessions;
-    if (!ls) return false;
-    const mine = entries.filter((e) => e.teamId === m.id && e.hall === g.hall);
-    if (mine.filter((e) => e.t - e.f >= ls.minutes).length >= ls.count) return false;
-    const add = ls.minutes - g.minutes;
-    const allowed = [...primaryWindows(g), ...(g.fallbackWindows ?? [])];
-    const cands = [];
-    for (const e of mine) {
-      if (e.locked || e.kind !== 'policy' || e.t - e.f !== g.minutes) continue;
-      const hall = halls.get(e.hall);
-      const hv = halvesOf(hall, e.half);
-      for (const [nf, nt] of [[e.f, e.t + add], [e.f - add, e.t]]) {
-        if (!withinAvailability(hall, e.day, nf, nt) || !fitsAny(e.day, nf, nt, allowed)) continue;
-        if (breaksWeekendRule(policy, m.required, e.day, nf)) continue;
-        if (blockers(e.hall, e.day, hv, nf, nt).some((it) => it.ref !== e)) continue;
-        cands.push({ e, nf, nt, v: rng() });
-      }
-    }
-    if (cands.length) {
-      const c = cands.sort((a, b) => b.v - a.v)[0];
-      updateEntry(c.e, { f: c.nf, t: c.nt });
-      return true;
-    }
-    return relocateLong(m, mine, ls);
-  }
-
-  /** Preferences only, for checking that a move made for a 90-minute session costs no preference. */
-  const prefScore = (tm, c) => localScore(tm, c, { pack: false });
-  const PREF_EPS = 1e-9;
-
-  /**
-   * No session can grow where it is: move one of the team's 60-minute half-court policy sessions to a free
-   * spot that fits the long length, within the windows it was placed under. A session in its primary window
-   * only moves within the primary window. Extra time never goes before the preferences, so the move must not
-   * make the team's preferences worse (main day, blocks, consecutive days, Sunday).
-   */
-  function relocateLong(m, mine, ls) {
-    const g = m.group;
-    const movable = mine.filter((e) => !e.locked && e.kind === 'policy' && e.t - e.f === g.minutes && e.half !== 'full' && e.tiers);
-    let best = null;
-    for (const e of movable) {
-      const inPrimary = fitsAny(e.day, e.f, e.t, e.tiers[0]);
-      const tiers = inPrimary ? [e.tiers[0]] : e.tiers;
-      const pos = { hall: e.hall, day: e.day, f: e.f, t: e.t, half: e.half };
-      removeEntry(e);
-      // Scored with e removed, so the day it leaves does not count.
-      const before = prefScore(m, pos);
-      const c = findSlot(m, tiers, modeFor(g, e.hall), ls.minutes, {
-        hallId: e.hall,
-        filter: (x) => !breaksConsecutive(m, x.day) && prefScore(m, x) >= before - PREF_EPS,
-      });
-      const v = c ? localScore(m, c) - localScore(m, pos) : 0;
-      Object.assign(e, pos);
-      addEntry(e);
-      if (!c) continue;
-      if (!best || v > best.v) best = { e, c, v };
-    }
-    if (best) {
-      const { e, c } = best;
-      updateEntry(e, { hall: c.hall, day: c.day, f: c.f, t: c.t, half: c.half });
-      return true;
-    }
-    return relocateLongMovingOne(m, movable, ls);
-  }
-
-  /** Index of the first tier the session fits in where it is now (Infinity if none). */
-  function tierOf(e) {
-    const i = e.tiers.findIndex((ws) => fitsAny(e.day, e.f, e.t, ws));
-    return i < 0 ? Infinity : i;
-  }
-
-  /**
-   * Free time is often split into 30- and 60-minute gaps. Make room for a long session by moving one other
-   * team's session to a free spot that is at least as good a time window for that team (never from the primary window
-   * to a fallback window), without new consecutive days for it. Neither team's preferences may get worse.
-   */
-  function relocateLongMovingOne(m, movable, ls) {
-    const g = m.group;
-    for (const e of movable) {
-      const tiers = fitsAny(e.day, e.f, e.t, e.tiers[0]) ? [e.tiers[0]] : e.tiers;
-      const pos = { hall: e.hall, day: e.day, f: e.f, t: e.t, half: e.half };
-      removeEntry(e);
-      const before = prefScore(m, pos);
-      const spots = tiers
-        .flatMap((tier) => slotCandidates(m, tier, modeFor(g, e.hall), ls.minutes, { hallId: e.hall, allowBlockers: true }))
-        .filter((x) => x.blockers.length === 1 && !x.blockers[0].ref.locked && !breaksConsecutive(m, x.day))
-        .filter((x) => prefScore(m, x) >= before - PREF_EPS)
-        .map((x) => ({ x, v: localScore(m, x) + rng() * W.noise }))
-        .sort((a, b) => b.v - a.v)
-        .slice(0, EJECT_BRANCH * 2);
-      for (const { x } of spots) {
-        const b = x.blockers[0].ref;
-        const bm = meta.get(b.teamId);
-        const bTier = tierOf(b);
-        if (!bm || bTier === Infinity) continue;
-        const bPos = { hall: b.hall, day: b.day, f: b.f, t: b.t, half: b.half };
-        removeEntry(b);
-        const bBefore = prefScore(bm, bPos);
-        Object.assign(e, { hall: x.hall, day: x.day, f: x.f, t: x.t, half: x.half });
-        addEntry(e);
-        const bc = findSlot(bm, b.tiers.slice(0, bTier + 1), b.half === 'full' ? 'full' : modeFor(bm.group, b.hall), bPos.t - bPos.f, {
-          hallId: b.hall,
-          passes: [false],
-          filter: (y) => longestRun(teamDaySet(bm.id, y.day)) <= Math.max(maxDaysInRow(policy, bm.required), longestRun(teamDaySet(bm.id)))
-            && prefScore(bm, y) >= bBefore - PREF_EPS,
-        });
-        if (bc) {
-          Object.assign(b, { hall: bc.hall, day: bc.day, f: bc.f, t: bc.t, half: bc.half });
-          addEntry(b);
-          return true;
+          bumpDay(O.id, f.day, -1);
+          bumpDay(Y.id, p.day, -1);
+          [f.teamId, p.teamId] = [Y.id, O.id];
+          [f.tiers, p.tiers] = [p.tiers, f.tiers];
+          bumpDay(Y.id, f.day, 1);
+          bumpDay(O.id, p.day, 1);
+          swapped = true;
+          break;
         }
-        removeEntry(e);
-        Object.assign(b, bPos);
-        addEntry(b);
+        if (!swapped) break;
       }
-      Object.assign(e, pos);
-      addEntry(e);
     }
-    return false;
+
+    for (const m of active) {
+      const p = progress.get(m.id);
+      if (p.count < m.required) {
+        const g = m.group;
+        const where = describeWindows(g.sessionWindows ? g.sessionWindows.filter((_, i) => !p.filled.has(i)).flat() : [...(g.windows ?? []), ...(g.fallbackWindows ?? [])]);
+        unplaced.push({
+          teamId: m.id,
+          reason: `${m.team.name} saknar ${m.required - p.count} av ${m.required} policypass: ingen ledig tid i ${halls.get(g.hall).name} (${where})`,
+        });
+      }
+    }
+
+      // ---------- step 5: open activities ----------
+
+    reserved = [];
+    for (const a of state.openActivities ?? []) {
+      if (lockedOpen.has(a.id)) continue;
+      const hall = halls.get(a.hall);
+      const f = parseTime(a.from);
+      const t = parseTime(a.to);
+      const half = hall && hall.halves === 2 ? a.half ?? 'full' : 'full';
+      let why = null;
+      if (!hall) why = `hallen "${a.hall}" finns inte`;
+      else if (!withinAvailability(hall, a.day, f, t)) why = 'tiden ligger utanför hallens tider';
+      else if (blockers(a.hall, a.day, halvesOf(hall, half), f, t).length) why = 'tiden är upptagen';
+      if (why) {
+        unplaced.push({ teamId: null, activityId: a.id, reason: `${a.label} ${DAY_NAMES[a.day]} ${a.from}–${a.to}: ${why}` });
+        continue;
+      }
+      addEntry({ id: newId(`open-${seed}-`), hall: a.hall, day: a.day, f, t, half, teamId: null, kind: 'open', locked: false, label: a.label, activityId: a.id });
+    }
+
+      // ---------- step 6: local search for main day and training blocks ----------
+
+    if (improve) improveSchedule({ state, entries, rng, iterations });
   }
 
-  function tryExtraFullCourt(m) {
-    const g = m.group;
-    if (!g.extraFullCourt) return false;
-    if (!(typeof m.team.squadSize === 'number' && m.team.squadSize >= policy.fullCourtMinSquad)) return false;
-    const hall = halls.get(g.hall);
-    if (hall.halves !== 2) return false;
-    const mine = entries.filter((e) => e.teamId === m.id && e.hall === g.hall);
-    if (mine.some((e) => e.half === 'full')) return false;
-    const up = mine
-      .filter((e) => !e.locked && (e.half === 'A' || e.half === 'B'))
-      .filter((e) => blockers(e.hall, e.day, ['A', 'B'], e.f, e.t).every((it) => it.ref === e))
-      .map((e) => ({ e, v: rng() }))
-      .sort((a, b) => b.v - a.v);
-    if (up.length) {
-      updateEntry(up[0].e, { half: 'full', extraFullCourt: true });
+  function addExtraTime() {
+      // ---------- extra time in Sunderbyskolan ----------
+
+    let turn = Math.max(0, ...entries.map((e) => e.orig?.turn ?? 0));
+    const noExtras = (m) => m.team.declinesExtras === true || (m.team.declinedSessions ?? 0) > 0 || m.required === 0;
+    const sbHall = secondary[0]?.group.hall ?? policy.groups.find((g) => g.hall !== mainHall)?.hall;
+    if (sbHall && halls.has(sbHall)) {
+      const sbWindows = policy.groups.filter((g) => g.hall === sbHall).flatMap((g) => g.windows ?? []);
+      // The groups that may get extra time there; oldest team first, as in Sundis.
+      const sbGroups = policy.sunderbyskolanExtraOrder ?? [];
+      const list = main
+        .filter((m) => sbGroups.includes(m.group.id) && m.team.wantsSunderbyskolanExtra === true && !noExtras(m))
+        .sort(oldestFirst);
+      for (const m of list) {
+        const c = findSlot(m, [sbWindows], 'full', m.group.minutes, { hallId: sbHall });
+        if (c) commitExtra(m, c);
+      }
+    }
+
+      // ---------- extra time in Sundis ----------
+
+    const extraTeams = main.filter((m) => !noExtras(m));
+    const order = [];
+    const used = new Set();
+    for (const item of policy.extraOrder ?? []) {
+      let list;
+      if (item.rest) list = extraTeams.filter((m) => !used.has(m.id));
+      else list = extraTeams.filter((m) => !used.has(m.id) && m.group.id === item.group && (item.sessions == null || m.baseSessions === item.sessions));
+      for (const m of list.sort(oldestFirst)) {
+        used.add(m.id);
+        order.push(m);
+      }
+    }
+
+    /** Hands out one extra session; `turn` is its place in the order they were handed out. */
+    function commitExtra(m, c) {
+      commit(m, c, 'extra', { source: 'extra', turn: ++turn });
+    }
+
+    /** 30 minutes directly before or after one of the team's policy sessions. */
+    function tryExtend(m) {
+      const g = m.group;
+      const ls = g.longSessions;
+      if (!ls) return false;
+      const hall = halls.get(g.hall);
+      const mine = trainingsOf(entries.filter((e) => e.teamId === m.id && e.hall === g.hall));
+      if (mine.filter((tr) => tr.t - tr.f >= ls.minutes).length >= ls.count) return false;
+      const add = ls.minutes - g.minutes;
+      const allowed = [...primaryWindows(g), ...(g.fallbackWindows ?? [])];
+      const cands = [];
+      for (const tr of mine) {
+        if (tr.parts.length > 1 || !isPolicy(tr.parts[0]) || tr.t - tr.f !== g.minutes) continue;
+        const { half } = tr.parts[0];
+        for (const [f, t] of [[tr.t, tr.t + add], [tr.f - add, tr.f]]) {
+          const from = Math.min(f, tr.f);
+          const to = Math.max(t, tr.t);
+          if (!withinAvailability(hall, tr.day, from, to) || !fitsAny(tr.day, from, to, allowed)) continue;
+          if (breaksWeekendRule(policy, m.required, tr.day, from)) continue;
+          if (blockers(g.hall, tr.day, halvesOf(hall, half), f, t).length) continue;
+          cands.push({ hall: g.hall, day: tr.day, f, t, half, v: rng() });
+        }
+      }
+      if (!cands.length) return false;
+      commitExtra(m, cands.sort((a, b) => b.v - a.v)[0]);
       return true;
     }
-    const tiers = windowTiers(g, primaryWindows(g));
-    const c = findSlot(m, tiers, 'full', g.minutes, {
-      filter: (x) => !breaksConsecutive(m, x.day),
-    });
-    if (!c) return false;
-    commit(m, c, 'extra', { tiers });
-    return true;
-  }
 
-  function tryExtraSession(m) {
-    const g = m.group;
-    const tiers = windowTiers(g, primaryWindows(g));
-    const c = findSlot(m, tiers, modeFor(g), g.minutes, {
-      filter: (x) => !breaksConsecutive(m, x.day),
-    });
-    if (!c) return false;
-    commit(m, c, 'extra', { tiers });
-    return true;
-  }
-
-  // First all 90-minute extensions, round by round, so another team's extra session never takes their room.
-  for (let round = 0; round < 100; round++) {
-    let any = false;
-    for (const m of order) if (tryExtend(m)) any = true;
-    if (!any) break;
-  }
-  for (let round = 0; round < 100; round++) {
-    let any = false;
-    for (const m of order) {
-      if (tryExtend(m) || tryExtraFullCourt(m) || tryExtraSession(m)) any = true;
+    /** The other half at the same time as one of the team's half-court sessions, otherwise a full-court session. */
+    function tryExtraFullCourt(m) {
+      const g = m.group;
+      if (!g.extraFullCourt) return false;
+      if (!(typeof m.team.squadSize === 'number' && m.team.squadSize >= policy.fullCourtMinSquad)) return false;
+      const hall = halls.get(g.hall);
+      if (hall.halves !== 2) return false;
+      const mine = entries.filter((e) => e.teamId === m.id && e.hall === g.hall);
+      if (trainingsOf(mine).some((tr) => usesFullCourt(hall, tr))) return false;
+      const cands = mine
+        .map((e) => ({ hall: e.hall, day: e.day, f: e.f, t: e.t, half: e.half === 'A' ? 'B' : 'A', v: rng() }))
+        .filter((c) => blockers(c.hall, c.day, [c.half], c.f, c.t).length === 0)
+        .sort((a, b) => b.v - a.v);
+      const c = cands[0] ?? findSlot(m, windowTiers(g, primaryWindows(g)), 'full', g.minutes, {
+        filter: (x) => !breaksConsecutive(m, x.day),
+      });
+      if (!c) return false;
+      commitExtra(m, c);
+      return true;
     }
-    if (!any) break;
+
+    function tryExtraSession(m) {
+      const g = m.group;
+      const tiers = windowTiers(g, primaryWindows(g));
+      const c = findSlot(m, tiers, modeFor(g), g.minutes, {
+        filter: (x) => !breaksConsecutive(m, x.day),
+      });
+      if (!c) return false;
+      commitExtra(m, c);
+      return true;
+    }
+
+    // First all 90-minute extensions, round by round, so another team's extra session never takes their room.
+    for (let round = 0; round < 100; round++) {
+      let any = false;
+      for (const m of order) if (tryExtend(m)) any = true;
+      if (!any) break;
+    }
+    for (let round = 0; round < 100; round++) {
+      let any = false;
+      for (const m of order) {
+        if (tryExtend(m) || tryExtraFullCourt(m) || tryExtraSession(m)) any = true;
+      }
+      if (!any) break;
+    }
   }
-
-    // ---------- step 7: local search for main day and training blocks ----------
-
-  if (improve) improveSchedule({ state, entries, rng, iterations });
 
     // ---------- result ----------
 
@@ -935,7 +854,8 @@ function toEntry(e) {
   };
   if (e.label) out.label = e.label;
   if (e.activityId) out.activityId = e.activityId;
-  if (e.extraFullCourt) out.extraFullCourt = true;
+  out.source = e.source ?? 'base';
+  if (e.turn) out.turn = e.turn;
   return out;
 }
 
@@ -967,12 +887,21 @@ export function scoreSchedule(state, schedule, unplaced = []) {
  * Runs many seeds and returns the `count` best (distinct) variants, best first.
  * Each run is improved with local search, so fewer seeds are needed than without it.
  */
-export function generateVariants(state, { count = 5, baseSeed = 1, tries } = {}) {
+export function generateVariants(state, opts) {
+  return bestVariants(state, generate, opts);
+}
+
+/** The same for extra time on top of state.schedule (suggestExtras). */
+export function suggestExtraVariants(state, opts) {
+  return bestVariants(state, suggestExtras, opts);
+}
+
+function bestVariants(state, make, { count = 5, baseSeed = 1, tries } = {}) {
   const n = tries ?? Math.max(count * 6, 60);
   const results = [];
   const seen = new Set();
   for (let i = 0; i < n; i++) {
-    const r = generate(state, { seed: baseSeed + i });
+    const r = make(state, { seed: baseSeed + i });
     const sig = JSON.stringify(r.schedule.map((e) => [e.teamId, e.hall, e.day, e.from, e.to, e.half, e.kind]));
     if (seen.has(sig)) continue;
     seen.add(sig);

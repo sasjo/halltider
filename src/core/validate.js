@@ -87,8 +87,9 @@ const minutesFrom = (e) => e.f ?? parseTime(e.from);
 const minutesTo = (e) => e.t ?? parseTime(e.to);
 
 /**
- * The teams' trainings: sessions directly after each other, in the same hall on the same day, are one training
- * (e.g. 30 min on a half court followed by 60 min on the full court, when a schedule is adjusted by hand).
+ * The teams' trainings: sessions directly after each other, or at the same time on both halves, in the same hall on
+ * the same day are one training (e.g. 30 min on a half court followed by 60 min on the full court, or a policy session
+ * with a 30-minute extension as extra time).
  * Returns [{ teamId, hall, day, f, t, parts }]. Sessions without a team or with an invalid time are left out.
  */
 export function trainingsOf(entries) {
@@ -104,7 +105,7 @@ export function trainingsOf(entries) {
   timed.sort((a, b) => a.f - b.f || a.t - b.t);
   const out = [];
   for (const { e, f, t } of timed) {
-    const tr = out.find((x) => x.teamId === e.teamId && x.hall === e.hall && x.day === e.day && x.parts.some((p) => minutesTo(p) === f));
+    const tr = out.find((x) => x.teamId === e.teamId && x.hall === e.hall && x.day === e.day && f <= x.t);
     if (tr) {
       tr.parts.push(e);
       tr.t = Math.max(tr.t, t);
@@ -113,6 +114,13 @@ export function trainingsOf(entries) {
     }
   }
   return out;
+}
+
+/** Does the training use both halves of a two-half hall at the same time? */
+export function usesFullCourt(hall, training) {
+  if (hall?.halves !== 2) return false;
+  const on = (half) => training.parts.filter((p) => p.half === half);
+  return on('full').length > 0 || on('A').some((a) => on('B').some((b) => minutesFrom(a) < minutesTo(b) && minutesFrom(b) < minutesTo(a)));
 }
 
 /** May the team move its session to a half court in the main hall (policy.largeGroups)? */
@@ -131,7 +139,7 @@ export function earlyCount(group, entries) {
   const lo = el.from ? parseTime(el.from) : 0;
   const hi = parseTime(el.to);
   const early = entries.filter((e) => e.hall === group.hall && e.f < hi && lo < e.t);
-  return early.filter((e) => !early.some((o) => o !== e && o.day === e.day && o.t === e.f)).length;
+  return early.filter((e, i) => !early.some((o, j) => j !== i && o.day === e.day && o.f <= e.f && e.f <= o.t && (o.f < e.f || j < i))).length;
 }
 
 /** Longest run of consecutive days (Sunday → Monday counts as consecutive). */
@@ -419,12 +427,12 @@ export function teamReport(state, schedule = state.schedule) {
     const g = m.group;
     const trainings = trainingsOf(entries);
     const policySessions = trainings.filter((tr) => tr.parts.some(isPolicy)).length;
-    const extraSessions = trainings.length - policySessions;
+    const extraSessions = entries.filter((e) => e.kind === 'extra').length;
     const longSessions = trainings.filter((tr) => tr.t - tr.f > g.minutes).length;
-    const fullCourt = entries.some((e) => e.half === 'full' && halls.get(e.hall)?.halves === 2);
+    const fullCourt = trainings.some((tr) => usesFullCourt(halls.get(tr.hall), tr));
     let status = 'ok';
     if (policySessions < m.required) status = 'missing';
-    else if (extraSessions > 0 || longSessions > 0 || policySessions > m.required || entries.some((e) => e.extraFullCourt)) status = 'extra';
+    else if (extraSessions > 0 || longSessions > 0 || policySessions > m.required) status = 'extra';
 
     const parts = [];
     if (status === 'missing') parts.push(`Saknar ${m.required - policySessions} av ${m.required} policypass`);

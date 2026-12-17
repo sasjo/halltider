@@ -2,9 +2,10 @@ import { h } from './dom.js';
 import { promptDialog } from './dialog.js';
 import { DAY_NAMES, formatTime, parseTime, compareTeams } from '../core/model.js';
 import { teamColor, textColorOn } from '../core/colors.js';
-import { generateVariants, blockReport } from '../core/generator.js';
+import { generateVariants, suggestExtraVariants, blockReport } from '../core/generator.js';
 import {
   moveEntry, swapEntries, removeEntry, toggleLock, addEntry, resizeEntry, setEntryHalf,
+  lockBase, unlockBase, clearExtraSuggestions,
 } from '../core/edit.js';
 import { addSessionDialog } from './addDialog.js';
 import { buildSchedulePdf } from '../pdf/schedulePdf.js';
@@ -16,6 +17,7 @@ import { variantSummary, violationsByEntry, statusLabel } from './fields.js';
 import { seasonSlug } from './storage.js';
 import { loadLogoDataUrl } from './logo.js';
 import { unusedTime } from '../core/unused.js';
+import { listExtras, changesSinceBase, sourceText } from '../core/history.js';
 
 const t = (min) => formatTime(min);
 
@@ -66,59 +68,87 @@ export function renderSchedule(ctx) {
   const onMove = (entry, target) => run(() => apply(moveEntry(state, entry.id, target)));
   const onResize = (entry, to) => run(() => apply(resizeEntry(state, entry.id, to)));
 
-    // ---- Generation ----
+    // ---- Generation in two steps: the base schedule is settled before extra time is handed out ----
+  const locked = Boolean(state.base);
+  const suggested = state.schedule.some((e) => e.kind === 'extra' && !e.locked);
+  const clearVariants = () => { ui.variants = []; ui.chosenVariant = null; ui.noExtras = false; };
   const countInput = h('input', { type: 'number', min: 1, max: 100, value: ui.variantCount, class: 'num' });
-  const generateBtn = h('button', { class: 'primary' }, 'Generera');
-  const regenBtn = h('button', {}, 'Generera om (behåll låsta)');
-  const doGenerate = (btn) => {
+  const generateWith = (btn, make) => {
     const count = Math.max(1, Math.min(100, Number(countInput.value) || 10));
     ui.variantCount = count;
-    generateBtn.disabled = regenBtn.disabled = true;
+    btn.disabled = true;
     btn.textContent = 'Genererar…';
     setTimeout(() => {
+      clearVariants();
       try {
-        ui.variants = generateVariants(state, { count });
-        ui.chosenVariant = null;
+        make(count);
       } catch (e) {
         ctx.toast(`Genereringen misslyckades: ${e.message}`, 'error');
       }
       ctx.render();
     }, 20);
   };
-  generateBtn.addEventListener('click', () => doGenerate(generateBtn));
-  regenBtn.addEventListener('click', () => doGenerate(regenBtn));
+  const button = (label, attrs, fn) => {
+    const btn = h('button', attrs, label);
+    btn.addEventListener('click', () => fn(btn));
+    return btn;
+  };
+  const generateBtn = button('Generera grundschema', { class: locked ? '' : 'primary', disabled: locked }, (btn) => generateWith(btn, (count) => {
+    ui.variants = generateVariants(state, { count });
+  }));
+  const lockBtn = locked
+    ? button('Lås upp grundschemat', {}, () => run(() => { clearVariants(); apply(unlockBase(state)); }))
+    : button('Lås grundschemat', { disabled: state.schedule.length === 0 }, () => run(() => { clearVariants(); apply(lockBase(state)); }));
+  const extrasBtn = button('Föreslå extratider', { class: locked ? 'primary' : '', disabled: !locked }, (btn) => generateWith(btn, (count) => {
+    const variants = suggestExtraVariants(state, { count });
+    const added = (v) => v.schedule.some((e) => e.kind === 'extra' && !e.locked);
+    if (variants.some(added)) ui.variants = variants;
+    else ui.noExtras = true;
+  }));
+  const clearBtn = suggested ? button('Ta bort förslagen', {}, () => run(() => { clearVariants(); apply(clearExtraSuggestions(state)); })) : null;
+
+  const when = (iso) => new Date(iso).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' });
+  const steps = h('div', { class: 'steps no-print' },
+    h('div', { class: `step${locked ? ' done' : ''}` },
+      h('h3', {}, '1. Grundschema'),
+      h('p', { class: 'muted' }, locked
+        ? `Låst ${when(state.base.lockedAt)}. Lås upp det för att generera om.`
+        : 'Bara policytider och öppen verksamhet. Välj en variant, justera och lås den. Låsta pass ligger kvar när du genererar om.'),
+      h('div', { class: 'row' }, generateBtn, lockBtn)),
+    h('div', { class: 'step' },
+      h('h3', {}, '2. Extratider'),
+      h('p', { class: 'muted' }, locked
+        ? 'Läggs ovanpå grundschemat, som inte flyttas. Låt appen föreslå enligt turordningen, eller klicka på en tom ruta för att lägga till för hand. Nya förslag ersätter de som inte är låsta.'
+        : 'Lås grundschemat först.'),
+      h('div', { class: 'row' }, extrasBtn, clearBtn),
+      ui.noExtras ? h('p', { class: 'msg warning' }, 'Inga extratider ryms ovanpå grundschemat.') : null));
 
   const toolbar = h('div', { class: 'toolbar' },
     h('label', {}, 'Antal varianter ', countInput),
-    generateBtn, regenBtn,
     h('span', { class: 'spacer' }),
     h('button', {
       onclick: () => run(() => downloadSchedulePdf(ctx)),
     }, 'Ladda ned schema (PDF)'),
   );
 
+  const columns = [
+    ['#', '', (s, b, i) => String(i + 1)],
+    ...(locked ? [['Extratider', 'Förlängningar, extra helplan och extra pass', (s) => String(s.extras)]] : [
+      ['Saknade policypass', 'Policytider som inte fick plats', (s) => String(s.missing), (s) => s.missing > 0],
+      ['Oplacerade', 'Öppen verksamhet som inte fick sin tid', (s) => String(s.unplaced)],
+    ]),
+    ['Fel huvuddag', 'Flicklag på tisdag eller pojklag på måndag', (s, b) => String(b.mainDayViolations)],
+    ['Brutna block', 'Antal gånger ett flicklag och ett pojklag tränar direkt efter varandra på samma planhalva', (s, b) => String(b.genderSwitches)],
+  ];
   const variantList = ui.variants.length === 0 ? null : h('div', { class: 'variants' },
-    h('h3', {}, `Varianter (${ui.variants.length})`),
+    h('h3', {}, `${locked ? 'Förslag på extratider' : 'Varianter av grundschemat'} (${ui.variants.length})`),
     h('table', { class: 'form-table' },
-      h('thead', {}, h('tr', {}, [
-        ['#'],
-        ['Saknade policypass', 'Policytider som inte fick plats'],
-        ['Fel huvuddag', 'Flicklag på tisdag eller pojklag på måndag'],
-        ['Brutna block', 'Antal gånger ett flicklag och ett pojklag tränar direkt efter varandra på samma planhalva'],
-        ['Extratider'],
-        ['Oplacerade', 'Öppen verksamhet som inte fick sin tid'],
-        [''],
-      ].map(([x, tip]) => h('th', tip ? { title: tip } : {}, x)))),
+      h('thead', {}, h('tr', {}, columns.map(([x, tip]) => h('th', tip ? { title: tip } : {}, x)), h('th', {}, ''))),
       h('tbody', {}, ui.variants.map((v, i) => {
         const s = variantSummary(v);
         const b = blockReport(state, v.schedule);
         return h('tr', { class: ui.chosenVariant === i ? 'chosen' : '', title: `Poäng ${Math.round(s.score)}` },
-          h('td', {}, String(i + 1)),
-          h('td', { class: s.missing ? 'bad' : '' }, String(s.missing)),
-          h('td', {}, String(b.mainDayViolations)),
-          h('td', {}, String(b.genderSwitches)),
-          h('td', {}, String(s.extras)),
-          h('td', {}, String(s.unplaced)),
+          columns.map(([, , cell, bad]) => h('td', { class: bad?.(s) ? 'bad' : '' }, cell(s, b, i))),
           h('td', {}, h('button', {
             class: 'small',
             onclick: () => {
@@ -205,6 +235,20 @@ export function renderSchedule(ctx) {
       ? h('p', { class: 'muted' }, 'Inga byten gjorda.')
       : h('ul', {}, state.swaps.map((s) => h('li', {}, describeSwap(state, s)))));
 
+    // ---- Who got extra time, and what changed after the base schedule was locked ----
+  const extras = listExtras(state);
+  const extraSection = h('div', { class: 'extras' },
+    h('h3', {}, 'Extratider'),
+    extras.length === 0
+      ? h('p', { class: 'muted' }, 'Inga extratider är utdelade.')
+      : h('ul', {}, extras.map((x) => h('li', {}, x.turn ? `Nr ${x.turn}. ${x.text}` : x.text))));
+  const changes = changesSinceBase(state);
+  const changeSection = !locked ? null : h('div', { class: 'changes' },
+    h('h3', {}, 'Ändringar i grundschemat efter låsningen'),
+    changes.length === 0
+      ? h('p', { class: 'muted' }, 'Grundschemat är oförändrat.')
+      : h('ul', {}, changes.map((x) => h('li', {}, x))));
+
     // ---- Unused hall time ----
   const halfLabel = (x) => (x === 'full' ? 'hela hallen' : `halva ${x}`);
   const hallName = (id) => state.halls.find((x) => x.id === id)?.name ?? id;
@@ -219,11 +263,13 @@ export function renderSchedule(ctx) {
 
   return h('section', { class: 'panel' },
     h('h2', {}, 'Schema'),
-    toolbar, variantList, selBar,
+    steps, toolbar, variantList, selBar,
     h('div', { class: 'schedule-layout' },
       h('div', { class: 'grids' }, grids),
       h('aside', { class: 'side' }, analysis, reportTable)),
     unusedSection,
+    extraSection,
+    changeSection,
     swaps);
 }
 
@@ -421,11 +467,11 @@ function renderHallGrid(ctx, hall, byEntry, {
     const v = byEntry.get(e.id);
     const isOpen = e.kind === 'open' || !e.teamId;
     const color = isOpen ? null : teamColor(state, e.teamId);
-    const cls = ['entry', e.id === ui.selectedId ? 'selected' : '', v?.errors.length ? 'has-error' : v?.warnings.length ? 'has-warning' : '', isOpen ? 'open' : ''].join(' ');
+    const cls = ['entry', e.id === ui.selectedId ? 'selected' : '', v?.errors.length ? 'has-error' : v?.warnings.length ? 'has-warning' : '', isOpen ? 'open' : '', e.kind === 'extra' ? 'extra' : ''].join(' ');
     const marks = `${e.locked ? '🔒' : ''}${e.manual ? '✎' : ''}`;
-    const tip = [`${teamName(state, e)} ${DAY_NAMES[e.day]} ${range(e)}`, ...(v ? [...v.errors, ...v.warnings] : [])].join('\n');
+    const tip = [`${teamName(state, e)} ${DAY_NAMES[e.day]} ${range(e)}`, sourceText(e), ...(v ? [...v.errors, ...v.warnings] : [])].filter(Boolean).join('\n');
     const el = place(e, cls, [
-      h('b', {}, `${marks ? marks + ' ' : ''}${teamName(state, e)}`),
+      h('b', {}, `${marks ? marks + ' ' : ''}${e.kind === 'extra' ? '+ ' : ''}${teamName(state, e)}`),
       h('small', {}, `${range(e)}${e.kind === 'extra' ? ' (extra)' : ''}`),
     ], {
       title: tip,

@@ -1,4 +1,5 @@
 // PDF export of the schedule: a weekly grid per hall, a policy table and a list of swaps.
+import { listExtras, changesSinceBase } from '../core/history.js';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { DAYS, DAY_NAMES, parseTime, formatTime, compareTeams } from '../core/model.js';
@@ -128,7 +129,7 @@ function drawHall(doc, state, hall, logo) {
       box(e, OPEN, e.label || 'Öppen verksamhet', timeRange(e), e.manual, '#ffffff');
     } else {
       const team = state.teams.find((t) => t.id === e.teamId);
-      box(e, teamColor(state, e.teamId), team?.name ?? e.teamId, timeRange(e), e.manual);
+      box(e, teamColor(state, e.teamId), `${e.kind === 'extra' ? '+ ' : ''}${team?.name ?? e.teamId}`, timeRange(e), e.manual);
     }
   }
 
@@ -165,7 +166,7 @@ function drawHall(doc, state, hall, logo) {
   doc.setFontSize(7);
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(60, 60, 60);
-  const legend = `Grå = ej tillgänglig tid. Mörkgrå = matchtid/låst. Mörkblå = öppen verksamhet. * = manuellt ändrat pass.${halves ? ' Vänster halva = plan A, höger = plan B.' : ''}`;
+  const legend = `Grå = ej tillgänglig tid. Mörkgrå = matchtid/låst. Mörkblå = öppen verksamhet. * = manuellt ändrat pass. + = extratid, övriga lagpass är policytider.${halves ? ' Vänster halva = plan A, höger = plan B.' : ''}`;
   doc.text(legend, MARGIN, pageH - 5);
   doc.setTextColor(0, 0, 0);
 }
@@ -220,25 +221,28 @@ function drawReport(doc, state, report, logo) {
     },
   });
 
-  const swaps = state.swaps ?? [];
-  if (swaps.length) {
-    let y = doc.lastAutoTable.finalY + 10;
-    const pageH = doc.internal.pageSize.getHeight();
-    const need = () => { if (y > pageH - 15) { doc.addPage(); y = 15; } };
+  let y = doc.lastAutoTable.finalY + 10;
+  const pageH = doc.internal.pageSize.getHeight();
+  const need = () => { if (y > pageH - 15) { doc.addPage(); y = 15; } };
+  const section = (title, items) => {
+    if (!items.length) return;
     need();
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
-    doc.text('Byten', MARGIN, y);
+    doc.text(title, MARGIN, y);
     y += 6;
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
-    for (const s of swaps) {
-      const line = `${entryDesc(state, s.a)} byter med ${entryDesc(state, s.b)}${s.note ? `. ${s.note}` : ''}${s.at ? ` (${String(s.at).slice(0, 10)})` : ''}`;
-      const lines = doc.splitTextToSize(`- ${line}`, doc.internal.pageSize.getWidth() - 2 * MARGIN);
+    for (const item of items) {
+      const lines = doc.splitTextToSize(`- ${item.replaceAll('→', 'till')}`, doc.internal.pageSize.getWidth() - 2 * MARGIN);
       for (const l of lines) { need(); doc.text(l, MARGIN, y); y += 4.5; }
       y += 1;
     }
-  }
+    y += 4;
+  };
+  section('Extratider', listExtras(state).map((x) => (x.turn ? `Nr ${x.turn}. ${x.text}` : x.text)));
+  if (state.base) section(`Ändringar i grundschemat efter låsningen ${String(state.base.lockedAt).slice(0, 10)}`, changesSinceBase(state));
+  section('Byten', (state.swaps ?? []).map((s) => `${entryDesc(state, s.a)} byter med ${entryDesc(state, s.b)}${s.note ? `. ${s.note}` : ''}${s.at ? ` (${String(s.at).slice(0, 10)})` : ''}`));
 }
 
 export function buildSchedulePdf(state, { report, logoDataUrl } = {}) {

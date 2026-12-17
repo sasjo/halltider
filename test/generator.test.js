@@ -2,9 +2,9 @@ import { describe, test, expect, beforeAll } from 'vitest';
 import policy from '../policy/policy.json';
 import seedData from '../data/sasong-2026-2027.json';
 import { normalizeState, createEmptyState, parseTime, groupOf } from '../src/core/model.js';
-import { generate, generateVariants, scoreSchedule } from '../src/core/generator.js';
+import { generate, generateVariants, suggestExtras, suggestExtraVariants, scoreSchedule } from '../src/core/generator.js';
 import { SW } from '../src/core/blocks.js';
-import { validate, teamReport } from '../src/core/validate.js';
+import { validate, teamReport, trainingsOf } from '../src/core/validate.js';
 import { mulberry32 } from '../src/core/rng.js';
 
 // ---------- helpers ----------
@@ -38,6 +38,13 @@ function mkState(o) {
 const teamEntries = (schedule, id) => schedule.filter((e) => e.teamId === id);
 const policyEntries = (schedule, id) => teamEntries(schedule, id).filter((e) => e.kind === 'policy');
 const mins = (e) => parseTime(e.to) - parseTime(e.from);
+const extraEntries = (schedule, id) => schedule.filter((e) => e.kind === 'extra' && (!id || e.teamId === id));
+/** Both steps: the base schedule, then extra time on top of it. */
+function withExtras(s, opts) {
+  return suggestExtras({ ...s, schedule: generate(s, opts).schedule }, opts);
+}
+/** The team's trainings that last `minutes` (an extension is a session of its own next to the policy session). */
+const longTrainings = (schedule, id, minutes = 90) => trainingsOf(teamEntries(schedule, id)).filter((tr) => tr.t - tr.f === minutes);
 
 function loadSeedState() {
   return normalizeState(structuredClone(seedData));
@@ -533,7 +540,7 @@ describe('Sunderbyskolan', () => {
       halls,
       teams: [team('T3', 3, { wantsSunderbyskolanExtra: true }), team('M5', 5), team('M4', 4, { wantsSunderbyskolanExtra: true, gender: 'P' })],
     });
-    const r = generate(s, { seed: 1 });
+    const r = withExtras(s, { seed: 1 });
     const extraIn = (id) => teamEntries(r.schedule, id).filter((e) => e.hall === 'sunderbyskolan');
     expect(extraIn('T3')).toHaveLength(1);
     expect(extraIn('T3')[0].kind).toBe('extra');
@@ -550,7 +557,7 @@ describe('Sunderbyskolan', () => {
       teams: [team('T3', 3, { wantsSunderbyskolanExtra: true, gender: 'P' }), team('M4', 4, { wantsSunderbyskolanExtra: true }), team('M6', 6, { wantsSunderbyskolanExtra: true, gender: 'P' })],
     });
     for (let seed = 1; seed <= 10; seed++) {
-      const extra = generate(s, { seed }).schedule.filter((e) => e.hall === 'sunderbyskolan');
+      const extra = withExtras(s, { seed }).schedule.filter((e) => e.hall === 'sunderbyskolan');
       expect(extra.map((e) => e.teamId)).toEqual(['M6']);
     }
   });
@@ -596,131 +603,139 @@ describe('open activities', () => {
   });
 });
 
+// ---------- two steps ----------
+
+describe('the base schedule has policy sessions and open activities only', () => {
+  test('no extra time in any variant, also when there is plenty of room', () => {
+    for (const v of generateVariants(loadSeedState(), { count: 10 })) {
+      expect(extraEntries(v.schedule)).toEqual([]);
+      expect(v.report.every((r) => r.status === 'ok')).toBe(true);
+      expect(v.schedule.filter((e) => e.teamId).every((e) => mins(e) === 60)).toBe(true);
+    }
+  });
+
+  test('every session says that it comes from the base draw', () => {
+    expect(generate(loadSeedState(), { seed: 1 }).schedule.every((e) => e.source === 'base')).toBe(true);
+  });
+});
+
+describe('extra time never changes the base schedule', () => {
+  // This season's policy sessions fill Sundis, so two teams are left out to make room for extra time.
+  const roomySeed = () => {
+    const s = loadSeedState();
+    s.teams = s.teams.filter((t) => !['P09/10', 'F10'].includes(t.id));
+    return s;
+  };
+
+  test('seed data: the policy sessions fill Sundis in the best base schedule, so no extra time is suggested', () => {
+    const s = loadSeedState();
+    s.schedule = generateVariants(s, { count: 1 })[0].schedule;
+    for (const v of suggestExtraVariants(s, { count: 10 })) expect(extraEntries(v.schedule)).toEqual([]);
+  });
+
+  test('every base session is untouched in every variant, and there are no errors', () => {
+    const s = roomySeed();
+    s.schedule = generateVariants(s, { count: 1 })[0].schedule;
+    const variants = suggestExtraVariants(s, { count: 10 });
+    expect(variants.length).toBeGreaterThan(0);
+    for (const v of variants) {
+      expect(v.schedule.filter((e) => e.kind !== 'extra')).toEqual(s.schedule);
+      expect(extraEntries(v.schedule).length).toBeGreaterThan(0);
+      expect(validate(s, v.schedule).filter((x) => x.severity === 'error')).toEqual([]);
+    }
+  });
+
+  test('extra sessions are numbered in the order they were handed out', () => {
+    const r = withExtras(roomySeed(), { seed: 1 });
+    const extra = extraEntries(r.schedule);
+    expect(extra.map((e) => e.turn).sort((a, b) => a - b)).toEqual(extra.map((_, i) => i + 1));
+    expect(extra.every((e) => e.source === 'extra' && e.locked === false)).toBe(true);
+  });
+
+  test('a new suggestion replaces the old one, but keeps locked extra sessions', () => {
+    const s = roomySeed();
+    s.schedule = withExtras(s, { seed: 1 }).schedule;
+    const kept = extraEntries(s.schedule)[0];
+    kept.locked = true;
+    const r = suggestExtras(s, { seed: 2 });
+    expect(r.schedule).toContainEqual(kept);
+    expect(new Set(r.schedule.map((e) => e.id)).size).toBe(r.schedule.length);
+    const turns = extraEntries(r.schedule).map((e) => e.turn);
+    expect(new Set(turns).size).toBe(turns.length);
+    expect(validate(s, r.schedule).filter((x) => x.severity === 'error')).toEqual([]);
+  });
+
+  test('sessions moved by hand, also unlocked ones, stay where they are', () => {
+    const s = mkState({ halls: [sundis(every(['mon', 'tue', 'wed', 'thu', 'fri'], '16:00', '22:00'))], teams: [team('A9', 9)] });
+    s.schedule = generate(s, { seed: 1 }).schedule;
+    Object.assign(s.schedule[0], { manual: true, locked: false });
+    expect(suggestExtras(s, { seed: 1 }).schedule.filter((e) => e.kind === 'policy')).toEqual(s.schedule);
+  });
+});
+
 // ---------- extra time ----------
 
 describe('extra time', () => {
   const roomy = [sundis(every(['mon', 'tue', 'wed', 'thu', 'fri'], '16:00', '22:00'))];
 
-  test('grade 9 first gets two 90-minute sessions', () => {
+  test('grade 9 first gets two 90-minute trainings: the extension is an extra session of 30 minutes', () => {
     const s = mkState({ halls: roomy, teams: [team('A9', 9)] });
-    const r = generate(s, { seed: 1 });
-    const es = policyEntries(r.schedule, 'A9');
-    expect(es).toHaveLength(3);
-    expect(es.filter((e) => mins(e) === 90)).toHaveLength(2);
+    const r = withExtras(s, { seed: 1 });
+    expect(policyEntries(r.schedule, 'A9').map(mins)).toEqual([60, 60, 60]);
+    expect(longTrainings(r.schedule, 'A9')).toHaveLength(2);
+    expect(extraEntries(r.schedule, 'A9').filter((e) => e.turn <= 2).map(mins)).toEqual([30, 30]);
     expect(r.report.find((x) => x.teamId === 'A9').status).toBe('extra');
-  });
-
-  test('a session moves to a free spot to become 90 minutes when it cannot grow where it is', () => {
-    // Mon/Wed/Fri only have room for 60 minutes per half; Tue and Thu are free 19–21.
-    // A boys' team, so that Tuesday is its main day and the move costs no preference.
-    const box = (day) => [
-      { id: `${day}-a`, hall: 'sundis', day, from: '20:00', to: '21:00', half: 'A', label: 'Annan förening', kind: 'other' },
-      { id: `${day}-b`, hall: 'sundis', day, from: '19:00', to: '20:00', half: 'B', label: 'Annan förening', kind: 'other' },
-    ];
-    const s = mkState({
-      halls: [sundis(every(['mon', 'tue', 'wed', 'thu', 'fri'], '19:00', '21:00'))],
-      lockedBookings: ['mon', 'wed', 'fri'].flatMap(box),
-      teams: [team('A9', 9, { gender: 'P' })],
-    });
-    for (let seed = 1; seed <= 10; seed++) {
-      const r = generate(s, { seed });
-      const es = policyEntries(r.schedule, 'A9');
-      expect(es).toHaveLength(3);
-      expect(es.filter((e) => mins(e) === 90).map((e) => e.day).sort()).toEqual(['thu', 'tue']);
-      expect(validate(s, r.schedule).filter((v) => v.severity === 'error')).toEqual([]);
-    }
-  });
-
-  test('seed data without the two oldest senior teams: 90-minute sessions only after 18, and none missing', () => {
-    // The evening then has about two hours of free half court, but split into 30- and 60-minute gaps.
-    // Moving sessions to fit 90 minutes there would break blocks, and blocks go first.
-    const s = loadSeedState();
-    s.teams = s.teams.filter((t) => !['P09/10', 'F10'].includes(t.id));
-    const best = generateVariants(s, { count: 3 })[0];
-    for (const id of ['F11/12', 'P11/12']) {
-      for (const e of policyEntries(best.schedule, id).filter((x) => mins(x) === 90)) {
-        expect(e.from >= '18:00', `${id} ${e.day} ${e.from}`).toBe(true);
-      }
-    }
-    expect(best.report.filter((r) => r.status === 'missing')).toEqual([]);
+    expect(validate(s, r.schedule)).toEqual([]);
   });
 
   test('all 90-minute extensions are handed out before any team gets another extra session', () => {
-    // Little free time: grade 7 would otherwise take, in round 1, the hour grade 9 needs for its second 90.
-    const lock = (day, half, from, to) => ({ id: `${day}${half}`, hall: 'sundis', day, from, to, half, label: 'Annan förening', kind: 'other' });
-    const s = mkState({
-      halls: [sundis(every(['tue', 'thu', 'fri', 'sun'], '19:00', '21:00'))],
-      lockedBookings: [
-        lock('tue', 'A', '19:00', '19:30'), lock('tue', 'B', '19:00', '21:00'),
-        lock('fri', 'A', '19:00', '21:00'), lock('sun', 'B', '19:00', '21:00'),
-      ],
-      teams: [team('A9', 9), team('A7', 7, { gender: 'P' })],
-    });
+    const s = mkState({ halls: [sundis(every(['mon', 'tue', 'thu', 'fri'], '16:00', '22:00'))], teams: [team('A9', 9), team('B9', 9, { gender: 'P' }), team('A7', 7, { gender: 'P' })] });
     for (let seed = 1; seed <= 12; seed++) {
-      const r = generate(s, { seed });
-      expect(policyEntries(r.schedule, 'A9').filter((e) => mins(e) === 90), `seed ${seed}`).toHaveLength(2);
-      expect(r.report.filter((x) => x.status === 'missing')).toEqual([]);
+      const extra = extraEntries(withExtras(s, { seed }).schedule).sort((a, b) => a.turn - b.turn);
+      const lengths = extra.map(mins);
+      expect(lengths.lastIndexOf(30), `seed ${seed}`).toBeLessThan(lengths.indexOf(60));
+      for (const id of ['A9', 'B9']) expect(extra.some((e) => e.teamId === id && mins(e) === 30)).toBe(true);
     }
   });
 
-  test('ranking: a 90-minute extension weighs more than an extra session, but less than the preferences', () => {
+  test('grade 7 gets the other half of one session as extra full court, if the squad is large enough', () => {
+    const at = (squadSize) => {
+      const s = mkState({ halls: roomy, teams: [team('A7', 7, { squadSize })] });
+      const r = withExtras(s, { seed: 1 });
+      const first = extraEntries(r.schedule, 'A7').find((e) => e.turn === 1);
+      const twin = policyEntries(r.schedule, 'A7').find((e) => e.day === first.day && e.from === first.from);
+      return { s, r, first, twin };
+    };
+    const big = at(14);
+    expect(big.twin).toBeTruthy();
+    expect([big.first.half, big.twin.half].sort()).toEqual(['A', 'B']);
+    expect(big.r.report[0]).toMatchObject({ policySessions: 3, fullCourt: true });
+    expect(validate(big.s, big.r.schedule)).toEqual([]);
+    const small = at(8);
+    expect(small.twin).toBeUndefined();
+    expect(small.r.report[0].fullCourt).toBe(false);
+  });
+
+  test('scoring: an extension counts more than an extra session', () => {
     const s = mkState({
       halls: [sundis(every(['mon', 'tue', 'thu', 'fri'], '19:00', '21:00'))],
       teams: [team('A9', 9), team('A7', 7)],
     });
     const at = (teamId, day, from, to, half, kind = 'policy') => ({ id: `${teamId}${day}${kind}`, hall: 'sundis', day, from, to, half, teamId, kind, locked: false });
     const base = ['mon', 'tue', 'thu'].flatMap((d) => [at('A9', d, '19:00', '20:00', 'A'), at('A7', d, '19:00', '20:00', 'B')]);
-    const extended = base.map((x) => (x.id === 'A9monpolicy' ? { ...x, to: '20:30' } : x));
-    const extraSession = [...base, at('A7', 'fri', '19:00', '20:00', 'B', 'extra')];
-    expect(scoreSchedule(s, extended)).toBeGreaterThan(scoreSchedule(s, extraSession));
-    for (const w of ['fallback', 'sunday', 'consecutive']) expect(SW.extend, w).toBeLessThan(SW[w]);
-  });
-
-  test('ranking: a block of nearby grades, even with a gap, beats a 90-minute extension that breaks it', () => {
-    // Weakest block that counts: two grades apart and 30 minutes between the sessions.
-    const s = mkState({ halls: [sundis(every(['mon'], '19:00', '22:00'))], teams: [team('A9', 9), team('A7', 7)] });
-    const at = (teamId, from, to, half) => ({ id: teamId, hall: 'sundis', day: 'mon', from, to, half, teamId, kind: 'policy', locked: false });
-    const block = [at('A7', '19:00', '20:00', 'A'), at('A9', '20:30', '21:30', 'A')];
-    const extendedApart = [at('A7', '19:00', '20:00', 'A'), at('A9', '20:30', '22:00', 'B')];
-    expect(scoreSchedule(s, block)).toBeGreaterThan(scoreSchedule(s, extendedApart));
-  });
-
-  test('ranking: an extra full court counts as extra time, also when an existing session was upgraded', () => {
-    const s = mkState({ halls: [sundis(every(['mon', 'tue', 'thu'], '19:00', '22:00'))], teams: [team('A8', 8)] });
-    const at = (day, half, extra = {}) => ({ id: day, hall: 'sundis', day, from: '19:00', to: '20:00', half, teamId: 'A8', kind: 'policy', locked: false, ...extra });
-    const half = [at('mon', 'A'), at('tue', 'A'), at('thu', 'A')];
-    const upgraded = [at('mon', 'full', { extraFullCourt: true }), at('tue', 'A'), at('thu', 'A')];
-    expect(scoreSchedule(s, upgraded) - scoreSchedule(s, half)).toBeCloseTo(SW.extra);
-  });
-
-  test('a session is not moved to the wrong main day to become 90 minutes', () => {
-    // Girls have Monday as main day. Mon and Thu only have room for 60 minutes per half; Tue and Fri are free.
-    const box = (day) => [
-      { id: `${day}-a`, hall: 'sundis', day, from: '20:00', to: '21:00', half: 'A', label: 'Annan förening', kind: 'other' },
-      { id: `${day}-b`, hall: 'sundis', day, from: '19:00', to: '20:00', half: 'B', label: 'Annan förening', kind: 'other' },
-    ];
-    const s = mkState({
-      halls: [sundis(every(['mon', 'tue', 'thu', 'fri'], '19:00', '21:00'))],
-      lockedBookings: ['mon', 'thu'].flatMap(box),
-      teams: [team('F9', 9, { gender: 'F' })],
-    });
-    // Without local search: Tuesday later gets an extra session anyway, and the local search may swap lengths with it.
-    for (let seed = 1; seed <= 10; seed++) {
-      const r = generate(s, { seed, improve: false });
-      expect(policyEntries(r.schedule, 'F9')).toHaveLength(3);
-      // Only Friday can grow in place; moving the Monday or Thursday session to Tuesday would give a 90 there.
-      expect(teamEntries(r.schedule, 'F9').filter((e) => mins(e) === 90).map((e) => e.day), `seed ${seed}`).toEqual(['fri']);
-    }
+    const score = (...more) => scoreSchedule(s, [...base, ...more]) - scoreSchedule(s, base);
+    expect(score(at('A9', 'mon', '20:00', '20:30', 'A', 'extra'))).toBeCloseTo(SW.extend);
+    expect(SW.extend).toBeGreaterThan(SW.extra);
   });
 
   test('no cap: teams get further sessions but the loop terminates and max 1/day applies', () => {
     const s = mkState({ halls: roomy, teams: [senior('S', { sessions: 1 }), team('A7', 7, { gender: 'P', sessions: 1 })] });
-    const r = generate(s, { seed: 1 });
+    const r = withExtras(s, { seed: 1 });
     const extra = r.schedule.filter((e) => e.kind === 'extra');
     expect(extra.length).toBeGreaterThan(0);
     // teams with 1–2 trainings get no extra sessions that cause consecutive days
     for (const id of ['S', 'A7']) {
-      const idx = teamEntries(r.schedule, id).map((e) => ALL_DAYS.indexOf(e.day)).sort();
+      const idx = [...new Set(teamEntries(r.schedule, id).map((e) => ALL_DAYS.indexOf(e.day)))].sort();
       for (let i = 1; i < idx.length; i++) expect(idx[i] - idx[i - 1]).toBeGreaterThan(1);
     }
     expect(validate(s, r.schedule).filter((v) => v.severity === 'error')).toEqual([]);
@@ -728,27 +743,27 @@ describe('extra time', () => {
 
   test('declinesExtras is respected', () => {
     const s = mkState({ halls: roomy, teams: [team('A9', 9, { declinesExtras: true }), team('B9', 9, { gender: 'P' })] });
-    const r = generate(s, { seed: 1 });
+    const r = withExtras(s, { seed: 1 });
     expect(teamEntries(r.schedule, 'A9').every((e) => e.kind === 'policy' && mins(e) === 60)).toBe(true);
     expect(teamEntries(r.schedule, 'A9')).toHaveLength(3);
-    expect(teamEntries(r.schedule, 'B9').some((e) => e.kind === 'extra' || mins(e) === 90)).toBe(true);
+    expect(teamEntries(r.schedule, 'B9').some((e) => e.kind === 'extra')).toBe(true);
   });
 
   test('teams that waived sessions get fewer policy sessions and no extra time', () => {
     const s = mkState({ halls: roomy, teams: [team('A9', 9, { declinedSessions: 1 })] });
-    const r = generate(s, { seed: 1 });
+    const r = withExtras(s, { seed: 1 });
     const es = teamEntries(r.schedule, 'A9');
     expect(es).toHaveLength(2);
     expect(es.every((e) => e.kind === 'policy' && mins(e) === 60)).toBe(true);
     expect(r.report[0]).toMatchObject({ required: 2, policySessions: 2, status: 'ok' });
   });
 
-  test('grade 8 gets full court as extra time (large squad), grade 7 with a small squad does not', () => {
+  test('grade 8 has its full court from the base schedule (large squad), grade 7 with a small squad gets none', () => {
     const s = mkState({
       halls: [sundis(every(['mon', 'tue', 'wed', 'thu'], '19:00', '22:00'))],
       teams: [team('A8', 8, { squadSize: 14 }), team('A7', 7, { squadSize: 8, gender: 'P' })],
     });
-    const r = generate(s, { seed: 1 });
+    const r = withExtras(s, { seed: 1 });
     expect(teamEntries(r.schedule, 'A8').filter((e) => e.half === 'full')).toHaveLength(1);
     expect(teamEntries(r.schedule, 'A7').filter((e) => e.half === 'full')).toHaveLength(0);
   });
@@ -763,7 +778,7 @@ describe('extra time', () => {
       schedule: [locked('l1', 'A7', 'A'), locked('l2', 'A9', 'B')],
     });
     for (let seed = 1; seed <= 5; seed++) {
-      const r = generate(s, { seed });
+      const r = withExtras(s, { seed });
       const extra = r.schedule.filter((e) => e.kind === 'extra');
       expect(extra.map((e) => `${e.teamId} ${e.day} ${e.half}`)).toEqual(['A9 mon A']);
     }

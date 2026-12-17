@@ -206,6 +206,15 @@ describe('validate', () => {
       expect(validate(s, sch)).toEqual([]);
     });
 
+    test('both halves at the same time are one training on the full court', () => {
+      const s = mkState({});
+      s.teams.find((t) => t.id === 'A7').squadSize = 14;
+      const sch = goodSchedule().filter((x) => !(x.teamId === 'M5' && x.day === 'mon'));
+      sch.push(e('M5', 'mon', '17:00', '18:00', 'A'), e('A7', 'thu', '19:00', '20:00', 'B', { kind: 'extra' }));
+      expect(validate(s, sch)).toEqual([]);
+      expect(teamReport(s, sch).find((r) => r.teamId === 'A7')).toMatchObject({ policySessions: 3, extraSessions: 1, fullCourt: true });
+    });
+
     test('a gap between the sessions, or different halls, is still an error', () => {
       const s = mkState({});
       expect(codes(validate(s, [...goodSchedule(), e('A9', 'wed', '20:30', '21:30', 'A')]))).toContain('max-per-day');

@@ -13,7 +13,7 @@ import { logoUrl } from './logo.js';
 const storage = safeLocalStorage();
 let state = loadState(storage);
 
-const ui = { tab: 'schedule', selectedId: null, variants: [], chosenVariant: null, variantCount: 10 };
+const ui = { tab: 'schedule', selectedId: null, variants: [], chosenVariant: null, noExtras: false, variantCount: 10 };
 const analysis = { violations: [], report: [], error: null };
 
 const root = document.getElementById('app');
@@ -78,7 +78,7 @@ const fileInput = h('input', {
     if (!file) return;
     try {
       state = parseImport(await file.text());
-      ui.selectedId = null; ui.variants = []; ui.chosenVariant = null;
+      ui.selectedId = null; ui.variants = []; ui.chosenVariant = null; ui.noExtras = false;
       ctx.touch({ render: true });
       toast(`Importerade ${file.name}.`);
     } catch (err) {
@@ -102,7 +102,7 @@ const header = h('header', { class: 'topbar' },
       });
       if (!ok) return;
       state = baseState();
-      ui.selectedId = null; ui.variants = []; ui.chosenVariant = null;
+      ui.selectedId = null; ui.variants = []; ui.chosenVariant = null; ui.noExtras = false;
       ctx.touch({ render: true });
     },
   }, 'Återställ grunddata'),

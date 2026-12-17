@@ -3,7 +3,7 @@ import policy from '../policy/policy.json';
 import seedData from '../data/sasong-2026-2027.json';
 import { normalizeState, createEmptyState, parseTime, formatTime } from '../src/core/model.js';
 import { blockReport, improveSchedule, isMainDayViolation, mainDayInfo } from '../src/core/blocks.js';
-import { generate, generateVariants } from '../src/core/generator.js';
+import { generate, generateVariants, scoreSchedule } from '../src/core/generator.js';
 import { validate } from '../src/core/validate.js';
 import { mulberry32 } from '../src/core/rng.js';
 
@@ -62,6 +62,14 @@ describe('main day per gender', () => {
     expect(r.violations.map((v) => v.teamId).sort()).toEqual(['F5', 'P9']);
     expect(r.perDay.sundis.tue.mainDayViolations).toBe(1);
   });
+});
+
+test('an extension on the wrong main day is not counted as another session there', () => {
+  const s = mkState({ halls: [sundis(every(['tue'], '19:00', '22:00'))], teams: [team('F9', 9, 'F')] });
+  const at = (id, from, to, kind) => ({ id, hall: 'sundis', day: 'tue', from, to, half: 'A', teamId: 'F9', kind, locked: false });
+  const sch = [at('1', '19:00', '20:00', 'policy'), at('2', '20:00', '20:30', 'extra')];
+  expect(blockReport(s, sch).mainDayViolations).toBe(1);
+  expect(scoreSchedule(s, sch)).toBeGreaterThan(scoreSchedule(s, sch.slice(0, 1)));
 });
 
 describe('broken blocks (girls and boys teams directly after each other)', () => {

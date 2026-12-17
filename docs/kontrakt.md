@@ -5,7 +5,7 @@ Datamodellen beskrivs i `src/core/model.js`, och policyn ligger i `policy/policy
 ## `src/core/generator.js` (+ `src/core/validate.js`)
 
 ```js
-// Genererar ett schema enligt policyn (avsnitt 3 i halltidspolicy.md).
+// Steg 1: genererar grundschemat enligt policyn (avsnitt 3 i halltidspolicy.md): bara policytider och öppen verksamhet.
 // Låsta pass i state.schedule (locked: true) och state.lockedBookings behålls orörda.
 // Samma seed ger alltid samma resultat.
 generate(state, { seed: number }) => {
@@ -16,8 +16,13 @@ generate(state, { seed: number }) => {
   unplaced: { teamId, reason }[],
 }
 
+// Steg 2: föreslår extratider ovanpå state.schedule. Inga befintliga pass flyttas eller ändras;
+// bara tidigare, olåsta extratider ersätts. Varje extratid får source: 'extra' och turn (ordningen de delades ut i).
+suggestExtras(state, { seed: number }) => Result
+
 // Flera varianter, sorterade med bäst poäng först.
 generateVariants(state, { count: number, baseSeed?: number }) => Result[]
+suggestExtraVariants(state, { count: number, baseSeed?: number }) => Result[]
 
 // Kontrollerar ett schema mot hårda krav och policy. Används efter manuella ändringar.
 validate(state, schedule) => Violation[]
@@ -40,7 +45,14 @@ swapEntries(state, entryIdA, entryIdB, note?) => state            // byter plats
 removeEntry(state, entryId) => state
 addEntry(state, entry) => state
 toggleLock(state, entryId) => state
+lockBase(state, now?) => state          // låser grundschemat och sparar en kopia i state.base = { lockedAt, schedule }
+unlockBase(state) => state
+clearExtraSuggestions(state) => state   // tar bort olåsta extratider
 ```
+
+## `src/core/history.js`
+
+När tiderna delades ut, som svenska texter till UI och PDF: `listExtras(state)`, `changesSinceBase(state)` och `sourceText(entry)`.
 
 ## `src/pdf/schedulePdf.js` och `src/pdf/policyPdf.js`
 
