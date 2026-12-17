@@ -118,13 +118,13 @@ test('Sunderbyskolan: preschool class–grade 2 first, then extra time oldest fi
   expect(policy.sunderbyskolanExtraOrder).toEqual(['ak4-6', 'ak3']);
   expect(md).toContain('Tider som blir över erbjuds mellanstadiet och åk 3, äldsta laget först, precis som i Sundis.');
   expect(md).not.toContain('de yngsta först. De delas bara ut');
-  expect(md).toContain('**Tidiga tider väljs före sena.** I lottningen fylls de tidigaste tiderna först, och de yngsta lagen får de tidigaste tiderna.');
+  expect(md).toContain('**Tidiga tider fördelas före sena.** De tidigaste tiderna fylls först, och de yngsta lagen får dem.');
   expect(md).toContain('Tiderna i Sunderbyskolan kan sedan bytas manuellt.');
 });
 
 test('the draw in Sundis: late times before early ones', () => {
-  expect(md).toContain('**Sena tider väljs före tidiga.** Varje lag tar den senaste lediga tiden inom sitt tidsfönster den dag det väljer.');
-  expect(md).toContain('Ett lag i åk 4–6 som väljer fredag får alltså 18–19 om den tiden är ledig, annars 17–18 och sist 16–17.');
+  expect(md).toContain('**Sena tider fördelas före tidiga.** Varje lag får den senaste lediga tiden inom sitt tidsfönster den dag som är aktuell.');
+  expect(md).toContain('Ett lag i åk 4–6 som ska ha en tid på fredag får alltså 18–19 om den tiden är ledig, annars 17–18 och sist 16–17.');
 });
 
 test('grade 7: at most one session before 18', () => {
